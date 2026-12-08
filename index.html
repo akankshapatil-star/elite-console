@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elite Console</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --ink:#000000; --muted:#333a48; --line:#d5dae4;
+    --navy:#14213d; --accent:#1648c4; --good:#0d6b35; --mid:#9a5a00; --bad:#b3261e;
+    --pri:#fde9d9; --chat:#e7e1f5; --inc:#dbe9f8; --email:#efe2f1; --oth:#fdf3cf; --tot:#dff0e0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-weight:500}
+  header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.3px}
+  header h1 span{color:#9fb7ff;font-weight:400}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+  .controls input[type=date]{padding:6px 8px;border-radius:6px;border:1px solid #3a4a72;background:#1e2d52;color:#fff;font:inherit}
+  .seg button,.btn{border:1px solid #3a4a72;background:#1e2d52;color:#dfe6ff;padding:6px 11px;border-radius:6px;font:inherit;cursor:pointer}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover,.seg button:hover{filter:brightness(1.15)}
+  a.btn{text-decoration:none}
+  main{padding:20px 24px 40px;max-width:1700px;margin:0 auto}
+  .status{color:var(--muted);font-size:12.5px;margin:-4px 0 14px;display:flex;gap:14px;flex-wrap:wrap}
+  .alert{background:#fff4f4;border:1px solid #f1c6c6;color:#8a1f1f;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .warn{background:#fffaf0;border:1px solid #f0dcb0;color:#7a5200;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+  .kpi .v{font-size:26px;font-weight:700;margin-top:4px;color:#000}
+  .kpi .s{color:var(--muted);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .card h2{font-size:15.5px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .card h2 small{color:var(--muted);font-weight:400;font-size:12.5px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .scroll{overflow-x:auto}
+  table.fit{table-layout:fixed;font-size:12.5px}
+  table.fit th,table.fit td{padding:5px 4px;white-space:normal;overflow-wrap:anywhere}
+  table.fit th.o,table.fit td.o{width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.fit tr.sub th{font-size:11.5px;font-weight:700;color:#000}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:center;white-space:nowrap;color:#000}
+  th{background:#e9edf5;font-weight:700}
+  td.o,th.o{text-align:left}
+  tr.total td{font-weight:700;background:var(--tot)}
+  tbody tr:hover td{background:#f7f9ff}
+  tbody tr.total:hover td{background:var(--tot)}
+  .g-Priority{background:var(--pri)} .g-Chat{background:var(--chat)} .g-Incoming{background:var(--inc)}
+  .g-Email{background:var(--email)} .g-Others{background:var(--oth)} .g-Total{background:var(--tot)}
+  .pct.good{color:var(--good);font-weight:700} .pct.mid{color:var(--mid);font-weight:700} .pct.bad{color:var(--bad);font-weight:700} .pct.na{color:#555}
+  td.click{cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline dotted}
+  .bars{display:flex;align-items:flex-end;gap:4px;height:180px;padding:8px 0 0;border-bottom:1px solid var(--line)}
+  .bar{flex:1;min-width:10px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+  .bar .b{width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
+  .bar .n{font-size:11px;color:#000;font-weight:600;margin-bottom:2px}
+  .xl{display:flex;gap:4px}
+  .xl div{flex:1;min-width:10px;text-align:center;font-size:11px;color:#000;font-weight:600}
+  .tabs{display:flex;gap:6px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .filter{margin-left:auto;padding:5px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px}
+  .loading{opacity:.55;pointer-events:none}
+  .muted{color:var(--muted)}
+  .defs{color:var(--muted);font-size:12px;margin-top:8px}
+  .defs b{color:var(--ink);font-weight:600}
+</style>
+<script src="assets/config.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/download.js"></script>
+</head>
+<body>
+<header>
+  <h1><a href="index.html" style="color:inherit;text-decoration:none">Elite Console</a> <span>· Elite team</span></h1>
+  <div class="controls">
+    <div class="seg" id="presets">
+      <button data-p="today">Today</button>
+      <button data-p="yesterday">Yesterday</button>
+      <button data-p="week">This week</button>
+      <button data-p="mtd" class="on">This month</button>
+      <button data-p="last">Last month</button>
+    </div>
+    <input type="date" id="start"> <span style="color:#9fb0d6">to</span> <input type="date" id="end">
+    <button class="btn primary" id="refresh" title="Download the sheets again now">↻ Refresh</button>
+    <a class="btn" id="export" href="#">⬇ Download</a>
+    <a class="btn" href="followups.html">☰ Follow-up leads</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="status" id="status">Loading…</div>
+  <div id="alerts"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>Lead to Enrollment Conversion <small id="conv-range"></small></h2>
+    <table id="conv" class="fit"></table>
+    <div class="defs"><b>Leads</b> — Elite Call Audits → Leads tab, by Date, category from its Category column; a lead counts once in each category it came in as, and Grand Total counts each lead once. "Not With Elite" rows are left out.
+      <b>Enrollment</b> — revenue sheet "New enrollment" rows, counted once, in the column where the lead converted (the revenue sheet's Source: Chat, Incoming, Email, Referral → Others, anything else → Priority). Click a number to see the enrollments.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>FUP Conversion <small id="fup-range"></small></h2>
+      <table id="fup" class="fit"></table>
+      <div class="defs"><b>Follow up</b> — leads moved to "Follow Up For Closure" by the owner in the period (each lead once). <b>Enrollment</b> — the owner's new enrollments in the same period.</div>
+    </div>
+    <div class="card">
+      <h2>Revenue by Owner</h2>
+      <table id="rev" class="fit"></table>
+      <div class="defs"><b>Revenue</b> — "Retained revenue" of the owner's rows in the revenue sheet, new enrollments plus balance payments.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Day by day
+      <span class="tabs" id="daytabs">
+        <button data-k="revenue" class="on">Revenue</button>
+        <button data-k="enrollments">Enrollments</button>
+        <button data-k="leads">Leads assigned</button>
+        <button data-k="fup">Follow ups</button>
+      </span>
+    </h2>
+    <div class="bars" id="bars"></div>
+    <div class="xl" id="xl"></div>
+  </div>
+
+  <div class="card">
+    <h2>Enrollments <small id="enr-count"></small>
+      <select class="filter" id="enr-owner"><option value="">All owners</option></select>
+      <select class="filter" id="enr-type" style="margin-left:0"><option value="">All types</option></select>
+    </h2>
+    <div class="scroll"><table id="enr"></table></div>
+  </div>
+</main>
+
+<script>
+const REFRESH_MIN = (window.ELITE_CONFIG && ELITE_CONFIG.refreshMinutes) || 5;
+const $ = id => document.getElementById(id);
+let DATA = null, dayKey = "revenue", preset = "mtd";
+
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const fmtD = s => { const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
+const inr = n => "₹" + Math.round(n||0).toLocaleString("en-IN");
+const num = n => (n||0).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function pct(p){
+  if (p === null || p === undefined) return '<span class="pct na">—</span>';
+  const cls = p >= 15 ? "good" : p >= 5 ? "mid" : "bad";
+  return `<span class="pct ${cls}">${p.toFixed(1)}%</span>`;
+}
+
+function setPreset(p){
+  preset = p;
+  const t = new Date(); t.setHours(0,0,0,0);
+  let s = new Date(t), e = new Date(t);
+  if (p === "yesterday"){ s.setDate(t.getDate()-1); e = new Date(s); }
+  if (p === "week"){ const wd = (t.getDay()+6)%7; s.setDate(t.getDate()-wd); }
+  if (p === "mtd"){ s = new Date(t.getFullYear(), t.getMonth(), 1); }
+  if (p === "last"){ s = new Date(t.getFullYear(), t.getMonth()-1, 1); e = new Date(t.getFullYear(), t.getMonth(), 0); }
+  $("start").value = iso(s); $("end").value = iso(e);
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+}
+
+async function load(force){
+  $("main").classList.add("loading");
+  $("status").textContent = force ? "Downloading the sheets again…" : "Reading the Google Sheets…";
+  try {
+    DATA = await EliteData.dashboard($("start").value, $("end").value, !!force);
+    render();
+  } catch (e) {
+    $("alerts").innerHTML = `<div class="alert">Could not read the sheets: ${esc(e.message || e)}</div>`;
+  } finally {
+    $("main").classList.remove("loading");
+  }
+}
+
+$("export").onclick = e => { e.preventDefault(); if (DATA) EliteDownload.dashboard(DATA); };
+
+function render(){
+  const d = DATA;
+  $("alerts").innerHTML =
+    (d.errors||[]).map(e => `<div class="alert">⚠ ${esc(e)}</div>`).join("") +
+    (d.warnings||[]).map(e => `<div class="warn">${esc(e)}</div>`).join("");
+  if (!d.kpis) return;
+  const range = `${fmtD(d.start)} – ${fmtD(d.end)}`;
+  $("status").innerHTML = `<span>Period: <b>${range}</b></span><span>Updated ${esc(d.generated_at)}</span><span>Auto-refreshes every ${REFRESH_MIN} min</span>`;
+  $("conv-range").textContent = range; $("fup-range").textContent = range;
+
+  const k = d.kpis;
+  $("kpis").innerHTML = [
+    ["Revenue", inr(k.revenue), k.top ? "Top: " + esc(k.top) : ""],
+    ["New enrollments", num(k.enrollments), num(k.balance_payments) + " balance payments"],
+    ["Leads assigned", num(k.leads), k.lead_rows !== k.leads ? `${num(k.lead_rows)} across lead types` : "each lead once"],
+    ["Lead conversion", k.lead_conv === null ? "—" : k.lead_conv.toFixed(2) + "%", "enrollments ÷ unique leads"],
+    ["Follow ups", num(k.fup), "moved to Follow Up For Closure"],
+    ["FUP conversion", k.fup_conv === null ? "—" : k.fup_conv.toFixed(2) + "%", "enrollments ÷ follow ups"],
+  ].map(([l,v,s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  // ---- conversion table (same shape as the sheet report)
+  const T = d.lead_types;
+  let h = `<thead><tr><th class="o" rowspan="2">Owner</th>` +
+    T.map(t => `<th colspan="3" class="g-${t}">${t}</th>`).join("") +
+    `<th colspan="3" class="g-Total">Grand Total</th></tr><tr class="sub">` +
+    T.map(() => `<th>Leads</th><th>Enrolled</th><th>Conv.</th>`).join("") +
+    `<th title="Each lead once">Leads</th><th>Enrolled</th><th title="Enrolled ÷ leads">Conv.</th></tr></thead><tbody>`;
+  for (const r of d.conversion.rows.concat([d.conversion.total])) {
+    const tot = r.owner === "Total";
+    h += `<tr class="${tot?"total":""}"><td class="o">${esc(r.owner)}</td>` +
+      T.map(t => { const c = r.types[t];
+        const e = c.enroll ? `<td class="click" data-o="${tot?"":esc(r.owner)}" data-t="${t}">${c.enroll}</td>` : `<td>${c.enroll}</td>`;
+        return `<td class="g-${t}">${c.assign}</td>${e}<td>${pct(c.conv)}</td>`; }).join("") +
+      `<td class="g-Total"><b>${r.total.unique}</b></td>` +
+      (r.total.enroll ? `<td class="click" data-o="${tot?"":esc(r.owner)}" data-t="">${r.total.enroll}</td>` : `<td>0</td>`) +
+      `<td>${pct(r.total.conv)}</td></tr>`;
+  }
+  $("conv").innerHTML = h + "</tbody>";
+
+  // ---- FUP
+  $("fup").innerHTML = `<thead><tr><th class="o">Owner</th><th>Follow up</th><th>Enrollment</th><th>Conversion</th></tr></thead><tbody>` +
+    d.fup.rows.concat([d.fup.total]).map(r => `<tr class="${r.owner==="Total"?"total":""}"><td class="o">${esc(r.owner)}</td><td>${r.fup}</td><td>${r.enroll}</td><td>${pct(r.conv)}</td></tr>`).join("") + "</tbody>";
+
+  // ---- revenue
+  const max = Math.max(1, ...d.revenue.rows.map(r => r.revenue));
+  $("rev").innerHTML = `<thead><tr><th class="o">Owner</th><th>New enrollments</th><th>Balance payments</th><th>New revenue</th><th>Balance revenue</th><th>Total revenue</th><th style="width:18%">Share</th></tr></thead><tbody>` +
+    d.revenue.rows.concat([d.revenue.total]).map(r => { const tot = r.owner==="Total";
+      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.owner)}</td><td>${r.new}</td><td>${r.balance}</td><td>${inr(r.new_revenue)}</td><td>${inr(r.balance_revenue)}</td><td><b>${inr(r.revenue)}</b></td>` +
+      `<td>${tot?"":`<div style="height:9px;border-radius:4px;background:var(--accent);width:${(100*r.revenue/max).toFixed(1)}%"></div>`}</td></tr>`; }).join("") + "</tbody>";
+
+  drawDays();
+
+  // ---- enrollment list filters
+  const so = $("enr-owner"), st = $("enr-type"), keepO = so.value, keepT = st.value;
+  so.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
+  st.innerHTML = `<option value="">All types</option>` + T.map(t => `<option>${t}</option>`).join("");
+  so.value = keepO; st.value = keepT;
+  drawEnrollments();
+}
+
+function drawDays(){
+  const days = DATA.days || [];
+  const vals = days.map(x => x[dayKey] || 0), max = Math.max(1, ...vals);
+  const lab = v => dayKey === "revenue" ? (v >= 100000 ? (v/100000).toFixed(1)+"L" : v >= 1000 ? Math.round(v/1000)+"k" : Math.round(v)) : v;
+  $("bars").innerHTML = days.length ? days.map((x,i) => `<div class="bar" title="${fmtD(x.date)}: ${dayKey==="revenue"?inr(vals[i]):vals[i]}"><div class="n">${vals[i]?lab(vals[i]):""}</div><div class="b" style="height:${(150*vals[i]/max).toFixed(1)}px"></div></div>`).join("")
+    : `<div class="muted" style="margin:auto">No activity in this period.</div>`;
+  $("xl").innerHTML = days.map(x => `<div>${x.date.slice(8)}/${x.date.slice(5,7)}</div>`).join("");
+}
+
+function drawEnrollments(){
+  const o = $("enr-owner").value, t = $("enr-type").value;
+  const rows = (DATA.enrollments||[]).filter(r => (!o || r.owner === o) && (!t || r.type === t));
+  $("enr-count").textContent = `${rows.length} shown`;
+  $("enr").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Type</th><th class="o">Student</th><th class="o">Course</th><th class="o">Source</th><th>Amount</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr><td>${fmtD(r.date)}</td><td class="o">${esc(r.owner)}</td><td><span class="tag g-${r.type}">${r.type}</span></td><td class="o">${esc(r.name)}</td><td class="o" style="white-space:normal;max-width:420px">${esc(r.course)}</td><td class="o">${esc(r.source)}</td><td>${inr(r.amount)}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">No enrollments.</td></tr>`) + "</tbody>";
+}
+
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { setPreset(b.dataset.p); load(); });
+["start","end"].forEach(id => $(id).onchange = () => { preset = ""; document.querySelectorAll("#presets button").forEach(b => b.classList.remove("on")); load(); });
+$("refresh").onclick = () => load(true);
+$("daytabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; dayKey = b.dataset.k;
+  document.querySelectorAll("#daytabs button").forEach(x => x.classList.toggle("on", x === b)); drawDays(); };
+$("enr-owner").onchange = drawEnrollments; $("enr-type").onchange = drawEnrollments;
+$("conv").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
+  $("enr-owner").value = c.dataset.o; $("enr-type").value = c.dataset.t; drawEnrollments();
+  $("enr").scrollIntoView({behavior:"smooth", block:"start"}); };
+
+setPreset("mtd");
+load();
+// Keep the period rolling (e.g. "Today" stays today after midnight) and pick up new sheet rows.
+setInterval(() => { if (preset) setPreset(preset); load(); }, REFRESH_MIN * 60000);
+</script>
+</body>
+</html>

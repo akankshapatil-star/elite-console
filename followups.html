@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elite Console · Follow-up leads</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --ink:#000000; --muted:#333a48; --line:#d5dae4;
+    --navy:#14213d; --accent:#1648c4; --good:#0d6b35; --mid:#9a5a00; --bad:#b3261e;
+    --pri:#fde9d9; --chat:#e7e1f5; --inc:#dbe9f8; --email:#efe2f1; --oth:#fdf3cf; --tot:#dff0e0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-weight:500}
+  header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.3px}
+  header h1 span{color:#9fb7ff;font-weight:400}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+  .controls input[type=date]{padding:6px 8px;border-radius:6px;border:1px solid #3a4a72;background:#1e2d52;color:#fff;font:inherit}
+  .seg button,.btn{border:1px solid #3a4a72;background:#1e2d52;color:#dfe6ff;padding:6px 11px;border-radius:6px;font:inherit;cursor:pointer}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover,.seg button:hover{filter:brightness(1.15)}
+  a.btn{text-decoration:none}
+  main{padding:20px 24px 40px;max-width:1700px;margin:0 auto}
+  .status{color:var(--muted);font-size:12.5px;margin:-4px 0 14px;display:flex;gap:14px;flex-wrap:wrap}
+  .alert{background:#fff4f4;border:1px solid #f1c6c6;color:#8a1f1f;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .warn{background:#fffaf0;border:1px solid #f0dcb0;color:#7a5200;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+  .kpi .v{font-size:26px;font-weight:700;margin-top:4px;color:#000}
+  .kpi .s{color:var(--muted);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .card h2{font-size:15.5px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .card h2 small{color:var(--muted);font-weight:400;font-size:12.5px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:center;white-space:nowrap;color:#000}
+  th{background:#e9edf5;font-weight:700}
+  td.o,th.o{text-align:left}
+  tr.total td{font-weight:700;background:var(--tot)}
+  tbody tr:hover td{background:#f7f9ff}
+  tbody tr.total:hover td{background:var(--tot)}
+  .g-Priority{background:var(--pri)} .g-Chat{background:var(--chat)} .g-Incoming{background:var(--inc)}
+  .g-Email{background:var(--email)} .g-Others{background:var(--oth)} .g-Total{background:var(--tot)}
+  .pct.good{color:var(--good);font-weight:700} .pct.mid{color:var(--mid);font-weight:700} .pct.bad{color:var(--bad);font-weight:700} .pct.na{color:#555}
+  td.click{cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline dotted}
+  .bars{display:flex;align-items:flex-end;gap:4px;height:180px;padding:8px 0 0;border-bottom:1px solid var(--line)}
+  .bar{flex:1;min-width:10px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+  .bar .b{width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
+  .bar .n{font-size:11px;color:#000;font-weight:600;margin-bottom:2px}
+  .xl{display:flex;gap:4px}
+  .xl div{flex:1;min-width:10px;text-align:center;font-size:11px;color:#000;font-weight:600}
+  .tabs{display:flex;gap:6px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .filter{margin-left:auto;padding:5px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px}
+  .loading{opacity:.55;pointer-events:none}
+  .muted{color:var(--muted)}
+  .defs{color:var(--muted);font-size:12px;margin-top:8px}
+  .defs b{color:var(--ink);font-weight:600}
+</style>
+<style>
+  .chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;background:#eef1f7;white-space:nowrap}
+  .chip.fup{background:#fde9d9} .chip.won{background:#d9f2df;color:#13693a;font-weight:600}
+  .chip.lost{background:#fbe0e0} .chip.cb{background:#e7e1f5}
+  td.cm{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:12.5px;color:#000}
+  .stale{color:var(--bad);font-weight:600}
+  .bar2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .bar2 input[type=search]{padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;min-width:240px}
+  .bar2 select{padding:5px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+  td.num{cursor:pointer;color:var(--accent)}
+  td.num.z{color:#555;cursor:default}
+</style>
+<script src="assets/config.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/download.js"></script>
+</head>
+<body>
+<header>
+  <h1><a href="index.html" style="color:inherit;text-decoration:none">Elite Console</a> <span>· Follow-up leads</span></h1>
+  <div class="controls">
+    <div class="seg" id="presets">
+      <button data-p="today">Today</button>
+      <button data-p="yesterday">Yesterday</button>
+      <button data-p="week">This week</button>
+      <button data-p="mtd" class="on">This month</button>
+      <button data-p="last">Last month</button>
+    </div>
+    <input type="date" id="start"> <span style="color:#9fb0d6">to</span> <input type="date" id="end">
+    <button class="btn primary" id="refresh">↻ Refresh</button>
+    <a class="btn" id="export" href="#">⬇ Download</a>
+    <a class="btn" href="index.html">◧ Dashboard</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="status" id="status">Loading…</div>
+  <div id="alerts"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>Where the follow-up leads stand now <small>leads moved to Follow Up For Closure in the period, by their current stage</small></h2>
+    <div class="scroll"><table id="summary"></table></div>
+    <div class="defs"><b>Current stage</b> — the latest change for that lead in the FUP log, by anyone. <b>Enrolled</b> — the lead's phone is a "New enrollment" in the revenue sheet. <b>Stuck 3+ days</b> — still in Follow Up For Closure, not enrolled, no stage change for 3 days or more. Click a number to list those leads.</div>
+  </div>
+
+  <div class="card">
+    <h2>Leads <small id="count"></small></h2>
+    <div class="bar2">
+      <select id="f-owner"><option value="">All owners</option></select>
+      <select id="f-stage"><option value="">All current stages</option></select>
+      <select id="f-enr"><option value="">Enrolled or not</option><option value="y">Enrolled</option><option value="n">Not enrolled</option><option value="stale">Stuck 3+ days</option></select>
+      <input type="search" id="f-q" placeholder="Search name, phone, email, comment…">
+    </div>
+    <div class="scroll"><table id="leads"></table></div>
+  </div>
+</main>
+
+<script>
+const REFRESH_MIN = (window.ELITE_CONFIG && ELITE_CONFIG.refreshMinutes) || 5;
+const $ = id => document.getElementById(id);
+let DATA = null, preset = "mtd";
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const fmtD = s => { if (!s) return ""; const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const low = s => String(s||"").toLowerCase();
+function chip(stage){
+  const s = low(stage); let c = "";
+  if (s.includes("follow up")) c = "fup"; else if (s.includes("enrol") || s.includes("won") || s.includes("paid")) c = "won";
+  else if (s.includes("not interested") || s.includes("lost") || s.includes("invalid") || s.includes("junk")) c = "lost";
+  else if (s.includes("call back") || s.includes("not picking") || s.includes("not connected")) c = "cb";
+  return `<span class="chip ${c}">${esc(stage)}</span>`;
+}
+const isStale = r => low(r.stage) === "follow up for closure" && !r.enrolled && (r.days_in_stage||0) >= 3;
+
+function setPreset(p){
+  preset = p;
+  const t = new Date(); t.setHours(0,0,0,0);
+  let s = new Date(t), e = new Date(t);
+  if (p === "yesterday"){ s.setDate(t.getDate()-1); e = new Date(s); }
+  if (p === "week"){ s.setDate(t.getDate()-((t.getDay()+6)%7)); }
+  if (p === "mtd"){ s = new Date(t.getFullYear(), t.getMonth(), 1); }
+  if (p === "last"){ s = new Date(t.getFullYear(), t.getMonth()-1, 1); e = new Date(t.getFullYear(), t.getMonth(), 0); }
+  $("start").value = iso(s); $("end").value = iso(e);
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === p));
+}
+
+async function load(force){
+  $("main").classList.add("loading");
+  $("status").textContent = force ? "Downloading the sheets again…" : "Reading the Google Sheets…";
+  try {
+    DATA = await EliteData.followups($("start").value, $("end").value, !!force);
+    render();
+  } catch (e) {
+    $("alerts").innerHTML = `<div class="alert">Could not read the sheets: ${esc(e.message || e)}</div>`;
+  } finally { $("main").classList.remove("loading"); }
+}
+
+$("export").onclick = e => { e.preventDefault(); if (DATA) EliteDownload.followups(DATA); };
+
+function render(){
+  const d = DATA;
+  $("alerts").innerHTML = (d.errors||[]).map(e => `<div class="alert">⚠ ${esc(e)}</div>`).join("") +
+                          (d.warnings||[]).map(e => `<div class="warn">${esc(e)}</div>`).join("");
+  if (!d.summary) return;
+  $("status").innerHTML = `<span>Period: <b>${fmtD(d.start)} – ${fmtD(d.end)}</b></span><span>Updated ${esc(d.generated_at)}</span><span>Auto-refreshes every ${REFRESH_MIN} min</span>`;
+  const t = d.total, still = Object.entries(t.by).filter(([s]) => low(s) === "follow up for closure").reduce((a,[,n]) => a+n, 0);
+  $("kpis").innerHTML = [
+    ["Follow-up leads", t.total, "moved to Follow Up For Closure"],
+    ["Still in follow up", still, "current stage unchanged"],
+    ["Moved on", t.total - still, "now in another stage"],
+    ["Enrolled", t.enrolled, t.total ? (100*t.enrolled/t.total).toFixed(2) + "% of follow-up leads" : ""],
+    ["Stuck 3+ days", t.stale, "need a call"],
+  ].map(([l,v,s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  const S = d.stages;
+  const cell = (n, o, f) => n ? `<td class="num" data-o="${esc(o)}" data-f="${esc(f)}">${n}</td>` : `<td class="num z">0</td>`;
+  $("summary").innerHTML = `<thead><tr><th class="o">Owner</th><th>Follow-up leads</th>${S.map(s => `<th>${chip(s)}</th>`).join("")}<th>Enrolled</th><th>Stuck 3+ days</th></tr></thead><tbody>` +
+    d.summary.concat([d.total]).map(r => { const o = r.owner === "Total" ? "" : r.owner;
+      return `<tr class="${r.owner==="Total"?"total":""}"><td class="o">${esc(r.owner)}</td>${cell(r.total,o,"")}${S.map(s => cell(r.by[s],o,"stage:"+s)).join("")}${cell(r.enrolled,o,"y")}${cell(r.stale,o,"stale")}</tr>`; }).join("") + "</tbody>";
+
+  const so = $("f-owner"), ss = $("f-stage"), ko = so.value, ks = ss.value;
+  so.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
+  ss.innerHTML = `<option value="">All current stages</option>` + S.map(s => `<option>${esc(s)}</option>`).join("");
+  so.value = ko; ss.value = S.includes(ks) ? ks : "";
+  drawLeads();
+}
+
+function drawLeads(){
+  const o = $("f-owner").value, st = $("f-stage").value, en = $("f-enr").value, q = low($("f-q").value).trim();
+  const rows = (DATA.rows||[]).filter(r => (!o || r.owner === o) && (!st || r.stage === st)
+    && (!en || (en === "y" ? r.enrolled : en === "n" ? !r.enrolled : isStale(r)))
+    && (!q || low([r.name,r.phone,r.email,r.comment,r.source,r.stage].join(" ")).includes(q)));
+  $("count").textContent = `${rows.length} of ${(DATA.rows||[]).length}`;
+  $("leads").innerHTML = `<thead><tr><th>Moved to FUP</th><th class="o">Owner</th><th class="o">Lead</th><th>Phone</th><th class="o">Source</th><th>From</th><th>Current stage</th><th>Days in stage</th><th>Calls</th><th>Last called</th><th>Enrolled</th><th class="o">Latest comment</th></tr></thead><tbody>` +
+    (rows.length ? rows.slice(0, 1500).map(r => `<tr>
+      <td>${fmtD(r.fup_date)}</td><td class="o">${esc(r.owner)}</td>
+      <td class="o" title="${esc(r.email)}">${esc(r.name)}</td><td>${esc(r.phone)}</td><td class="o">${esc(r.source)}</td>
+      <td>${esc(r.from_stage)}</td>
+      <td title="Changed by ${esc(r.stage_by)} on ${fmtD(r.stage_date)}">${chip(r.stage)}</td>
+      <td class="${isStale(r)?"stale":""}">${r.days_in_stage ?? ""}</td><td>${esc(r.calls)}</td><td>${esc(r.last_called)}</td>
+      <td>${r.enrolled ? `<span class="chip won" title="${esc(r.course)}">✓ ${esc(r.enrolled_on)}</span>` : ""}</td>
+      <td class="cm" title="${esc(r.comment)}">${esc(r.comment.length > 160 ? r.comment.slice(0,160) + "…" : r.comment)}</td></tr>`).join("")
+      : `<tr><td colspan="12" class="muted">No follow-up leads for this selection.</td></tr>`) + "</tbody>";
+}
+
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { setPreset(b.dataset.p); load(); });
+["start","end"].forEach(id => $(id).onchange = () => { preset = ""; document.querySelectorAll("#presets button").forEach(b => b.classList.remove("on")); load(); });
+$("refresh").onclick = () => load(true);
+["f-owner","f-stage","f-enr"].forEach(id => $(id).onchange = drawLeads);
+$("f-q").oninput = drawLeads;
+$("summary").onclick = e => { const c = e.target.closest("td.num:not(.z)"); if (!c) return;
+  const f = c.dataset.f; $("f-owner").value = c.dataset.o;
+  $("f-stage").value = f.startsWith("stage:") ? f.slice(6) : "";
+  $("f-enr").value = (f === "y" || f === "stale") ? f : ""; $("f-q").value = "";
+  drawLeads(); $("leads").scrollIntoView({behavior:"smooth", block:"start"}); };
+
+setPreset("mtd"); load();
+setInterval(() => { if (preset) setPreset(preset); load(); }, REFRESH_MIN * 60000);
+</script>
+</body>
+</html>
