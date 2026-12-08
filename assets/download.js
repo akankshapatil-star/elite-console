@@ -1,0 +1,47 @@
+/* Elite Console — "Download" button: saves the tables as a CSV file that opens in Excel. */
+(function () {
+  "use strict";
+  const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = rows => "﻿" + rows.map(r => r.map(q).join(",")).join("\r\n");
+  function save(name, rows) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const p = v => (v === null || v === undefined ? "" : v + "%");
+  const tag = d => `${d.start}_to_${d.end}`;
+
+  window.EliteDownload = {
+    dashboard(d) {
+      const T = d.lead_types, rows = [];
+      rows.push([`Elite Console — ${d.start} to ${d.end}`]);
+      rows.push([]);
+      rows.push(["LEAD TO ENROLLMENT CONVERSION"]);
+      rows.push(["Owner", ...T.flatMap(t => [`${t} Leads`, `${t} Enrolled`, `${t} Conv.`]), "Total Leads", "Total Enrolled", "Total Conv."]);
+      for (const r of d.conversion.rows.concat([d.conversion.total]))
+        rows.push([r.owner, ...T.flatMap(t => [r.types[t].assign, r.types[t].enroll, p(r.types[t].conv)]), r.total.unique, r.total.enroll, p(r.total.conv)]);
+      rows.push([]);
+      rows.push(["FUP CONVERSION"]);
+      rows.push(["Owner", "Follow up", "Enrollment", "Conversion"]);
+      for (const r of d.fup.rows.concat([d.fup.total])) rows.push([r.owner, r.fup, r.enroll, p(r.conv)]);
+      rows.push([]);
+      rows.push(["REVENUE BY OWNER"]);
+      rows.push(["Owner", "New enrollments", "Balance payments", "New revenue", "Balance revenue", "Total revenue"]);
+      for (const r of d.revenue.rows.concat([d.revenue.total])) rows.push([r.owner, r.new, r.balance, r.new_revenue, r.balance_revenue, r.revenue]);
+      rows.push([]);
+      rows.push(["ENROLLMENTS"]);
+      rows.push(["Date", "Owner", "Type", "Student", "Course", "Source", "Amount"]);
+      for (const r of d.enrollments) rows.push([r.date, r.owner, r.type, r.name, r.course, r.source, r.amount]);
+      save(`Elite_Console_${tag(d)}.csv`, rows);
+    },
+    followups(d) {
+      const rows = [["Owner", "Lead", "Phone", "Email", "Source", "Moved from", "Moved to FUP on", "Current stage",
+        "Stage changed by", "Stage date", "Days in stage", "Phone call counter", "Last called", "Enrolled", "Enrolled on", "Course", "Comment", "Prospect ID"]];
+      for (const r of d.rows) rows.push([r.owner, r.name, r.phone, r.email, r.source, r.from_stage, r.fup_date, r.stage, r.stage_by,
+        r.stage_date, r.days_in_stage, r.calls, r.last_called, r.enrolled ? "Yes" : "No", r.enrolled_on, r.course, r.comment, r.pid]);
+      save(`Elite_Followups_${tag(d)}.csv`, rows);
+    },
+  };
+})();

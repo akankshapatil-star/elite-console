@@ -1,0 +1,51 @@
+/*
+ * Elite Console — settings.
+ * Edit this file on GitHub (pencil icon → Commit changes) to change owners or
+ * sheet links. The website picks up the change within a minute or two.
+ *
+ * Every sheet must stay shared as "Anyone with the link → Viewer".
+ * A sheet link is written as { id: "<the long id in the link>", gid: "<the number after gid=>" }.
+ */
+window.ELITE_CONFIG = {
+  team: "Elite",
+
+  // Owners shown on the console, in this order.
+  owners: [
+    "Faisal Bashir", "Pratishta Yadav", "Priya Singh", "Rawshid Amin Khan", "Rohit Agarwal",
+    "Shaziya Khan", "Sonali Singh", "Suhail Showkat", "Swati Jha", "Piyush Singh", "Salma Mallick",
+  ],
+
+  // Other spellings the sheets use:  "wrong spelling": "Right Name"
+  aliases: {
+    "Pratishata": "Pratishta Yadav",
+    "Rawsheed": "Rawshid Amin Khan",
+  },
+
+  refreshMinutes: 5,
+
+  sheets: {
+    // Combined Revenue Sheet (2026-27): Curr Month + Prev Month tabs.
+    revenue: [
+      { id: "1fFdwIWzS_JOcDLQ8ZP0BlNUm__OTW2vT99JB9hDukJA", gid: "1398111871" },
+      { id: "1fFdwIWzS_JOcDLQ8ZP0BlNUm__OTW2vT99JB9hDukJA", gid: "465366398" },
+    ],
+
+    // Leads given — Elite Call Audits, one link per month (newest first).
+    // December: Leads tab (has a Category column). November: All Stages Audits tab.
+    // NEXT MONTH: add the new month's Leads tab at the top of this list.
+    audit: [
+      { id: "1Ww1jflJhfwKHjP6PCXA4JEINuDNZFCqLFhhPOawnqkU", gid: "1456079805" },
+      { id: "1YRt02JIvSDhOjDxusOFlp-0VTTJagiFkJlDCqdXxXcU", gid: "0" },
+    ],
+
+    // FUP / stage-change log: Sheet1 (very large — read with a date filter) and Present day stages.
+    fup: { id: "1v_ull28r-ryWHT5eIJkkpvOXyW5336v9FXwmZfEbAew", gid: "0" },
+    fupToday: { id: "1v_ull28r-ryWHT5eIJkkpvOXyW5336v9FXwmZfEbAew", gid: "1374498339" },
+
+    // Original lead sheets — give the category for audit tabs without one (November),
+    // and the leads for any day no audit tab covers yet.
+    hp: { id: "1rMkcaLBki5vyNRkl-RAz9gCNp4O20wD1Ku5Cdi4Bd_M", gid: "0" },
+    cer: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "591755391" },
+    incoming: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "1507068629" },
+  },
+};
