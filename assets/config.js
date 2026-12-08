@@ -45,7 +45,10 @@ window.ELITE_CONFIG = {
     // Original lead sheets — give the category for audit tabs without one (November),
     // and the leads for any day no audit tab covers yet.
     hp: { id: "1rMkcaLBki5vyNRkl-RAz9gCNp4O20wD1Ku5Cdi4Bd_M", gid: "0" },
-    cer: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "591755391" },
-    incoming: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "1507068629" },
+    // Priority leads – Master sheet (Combined + Incoming_leads tabs). Turned off because the sheet
+    // is no longer shared publicly. To use it again, share it as "Anyone with the link → Viewer"
+    // and remove the two // below.
+    // cer: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "591755391" },
+    // incoming: { id: "1_McSSR9c37327IZ3m5c0lfg7ObCTl6MyOyMlbDlep_4", gid: "1507068629" },
   },
 };
