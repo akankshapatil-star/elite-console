@@ -6,8 +6,8 @@
 (function () {
   "use strict";
   const CFG = window.ELITE_CONFIG;
-  const LEAD_TYPES = ["Priority", "Chat", "Incoming", "Email", "Others"];
-  const ORDER = ["Chat", "Incoming", "Email", "Priority", "Others"];
+  const LEAD_TYPES = ["Priority", "Chat", "Incoming", "Email", "SQE", "Others"];
+  const ORDER = ["Chat", "Incoming", "Email", "SQE", "Priority", "Others"];
   const FUP_STAGE = "follow up for closure";
   const GS = "https://docs.google.com/spreadsheets/d/";
 
@@ -19,7 +19,12 @@
 
   /** dd/mm/yyyy or d/m/yyyy or dd-mm-yyyy (optionally followed by a time) → "yyyy-mm-dd" or "". */
   function day(v) {
-    const first = String(v ?? "").trim().split(" ")[0];
+    const raw = String(v ?? "").trim();
+    if (/^\d{5}(\.\d+)?$/.test(raw)) {            // spreadsheet serial date, e.g. 46370.79
+      const t = new Date(Date.UTC(1899, 11, 30) + Math.floor(+raw) * 864e5);
+      return t.toISOString().slice(0, 10);
+    }
+    const first = raw.split(" ")[0];
     const m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.exec(first);
     if (!m) return "";
     const d = +m[1], mo = +m[2];
@@ -108,7 +113,7 @@
     const safe = (p) => p.catch(e => { errors.push(e.message || String(e)); return null; });
     const many = (list, label) => Promise.all((list || []).map((s, i) =>
       safe(readSheet(s, list.length > 1 ? `${label} (link ${i + 1})` : label, force))));
-    const [revenue, audit, fup, fupToday, hp, cer, incoming] = await Promise.all([
+    const [revenue, audit, fup, fupToday, hp, cer, incoming, sqe] = await Promise.all([
       many(S.revenue, "The revenue sheet"),
       many(S.audit, "The Elite Call Audits sheet"),
       S.fup ? safe(readFupLog(S.fup, start, force)) : null,
@@ -116,8 +121,9 @@
       S.hp ? safe(readSheet(S.hp, "The High Priority leads sheet", force)) : null,
       S.cer ? safe(readSheet(S.cer, "The Chat/Email leads sheet", force)) : null,
       S.incoming ? safe(readSheet(S.incoming, "The Incoming leads sheet", force)) : null,
+      S.sqe ? safe(readSheet(S.sqe, "The SQE leads sheet", force)) : null,
     ]);
-    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming }, errors };
+    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe }, errors };
   }
 
   // ------------------------------------------------------------------ owners
@@ -149,6 +155,7 @@
   };
   const enrollmentType = src => {
     const s = norm(src);
+    if (s.includes("sqe")) return "SQE";
     if (s.includes("chat")) return "Chat";
     if (s.includes("incoming")) return "Incoming";
     if (s.includes("email") || s.includes("e-mail")) return "Email";
@@ -265,6 +272,23 @@
         rows.push({ o, d, t: "Incoming", k: phone10(cell(r, cPh)) || cell(r, cPh) || Math.random() });
       }
       take(rows);
+    }
+
+    // --- SQE leads (SQE Community sheet, Unique leads tab): always counted from their own sheet
+    if (data.sqe) {
+      const t = data.sqe, cO = col(t, "Current Caller", "Owner"), cD = col(t, "Last Assigned At", "Assigned On", "Date"),
+        cN = col(t, "Lead Number", "Phone"), cPh = col(t, "Phone"), cS = col(t, "Contact Stage", "Stage");
+      if (cO < 0 || cD < 0) warnings.push("The SQE leads sheet is missing 'Current Caller' or 'Last Assigned At'.");
+      else {
+        const rows = [];
+        for (const r of t.r) {
+          const d = day(r[cD]); if (!inRange(d, start, end)) continue;
+          const o = match(r[cO]); if (!o) continue;
+          if (cS >= 0 && norm(r[cS]) === "not with elite") continue;
+          rows.push({ o, d, t: "SQE", k: phone10(cell(r, cPh)) || cell(r, cN).trim() || Math.random() });
+        }
+        take(rows);
+      }
     }
 
     // --- revenue & enrollments
@@ -420,6 +444,13 @@
   function round2(n) { return Math.round(n * 100) / 100; }
   function isoOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   const nowText = () => new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  // colour for the SQE column (the pages' stylesheets predate it)
+  if (typeof document !== "undefined") {
+    const st = document.createElement("style");
+    st.textContent = ".g-SQE{background:#d4efe9}";
+    document.head.appendChild(st);
+  }
 
   window.EliteData = {
     async dashboard(start, end, force) {

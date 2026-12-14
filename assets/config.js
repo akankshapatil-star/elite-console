@@ -45,6 +45,8 @@ window.ELITE_CONFIG = {
     // Original lead sheets — give the category for audit tabs without one (November),
     // and the leads for any day no audit tab covers yet.
     hp: { id: "1rMkcaLBki5vyNRkl-RAz9gCNp4O20wD1Ku5Cdi4Bd_M", gid: "0" },
+    // SQE Community – Elite Team Leads (Zoho, Unique leads tab), pulled into this Google Sheet by IMPORTDATA.
+    sqe: { id: "19eDxlYlC4QS1pOojiz2iv2zjwmFNSlQ4_wUVGCzg5ps", gid: "0" },
     // Priority leads – Master sheet (Combined + Incoming_leads tabs). Turned off because the sheet
     // is no longer shared publicly. To use it again, share it as "Anyone with the link → Viewer"
     // and remove the two // below.
