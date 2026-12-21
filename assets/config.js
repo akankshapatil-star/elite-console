@@ -45,9 +45,10 @@ window.ELITE_CONFIG = {
     // Present stage by source — "Elite LSQ Assigned Leads" sheet, LSQ Assigned tab.
     // Filled from LeadSquared (leads by Assigned On) by the sheet's Apps Script every 30 minutes.
     lsq: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "0" },
-    // Wati Calling + Course Closure leads — same sheet, Other Leads tab (pulled from
-    // Priority leads – Master sheet by IMPORTRANGE, so that sheet can stay private).
-    other: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "104" },
+    // Wati Calling + Course Closure leads — Elite Call Audits sheet, "Console Other Leads" tab
+    // (combines its Wati Leads and Course Closure Leads tabs; Owner = present owner from MTD Data).
+    // NEXT MONTH: point this at the new month's Console Other Leads tab.
+    other: { id: "1Ww1jflJhfwKHjP6PCXA4JEINuDNZFCqLFhhPOawnqkU", gid: "990001" },
 
     // Original lead sheets — give the category for audit tabs without one (November),
     // and the leads for any day no audit tab covers yet.
