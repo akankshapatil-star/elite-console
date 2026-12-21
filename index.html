@@ -41,6 +41,7 @@
   table.fit th,table.fit td{padding:5px 4px;white-space:normal;overflow-wrap:anywhere}
   table.fit th.o,table.fit td.o{width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.fit tr.sub th{font-size:11.5px;font-weight:700;color:#000}
+  #conv th,#conv td{padding:5px 2px} #conv .pct{white-space:nowrap;font-size:12px}
   table{border-collapse:collapse;width:100%;font-size:13px}
   th,td{border:1px solid var(--line);padding:6px 9px;text-align:center;white-space:nowrap;color:#000}
   th{background:#e9edf5;font-weight:700}
@@ -99,8 +100,18 @@
   <div class="card">
     <h2>Lead to Enrollment Conversion <small id="conv-range"></small></h2>
     <table id="conv" class="fit"></table>
-    <div class="defs"><b>Leads</b> — Elite Call Audits → Leads tab, by Date, category from its Category column; a lead counts once in each category it came in as, and Grand Total counts each lead once. "Not With Elite" rows are left out.
-      <b>Enrollment</b> — revenue sheet "New enrollment" rows, counted once, in the column where the lead converted (the revenue sheet's Source: Chat, Incoming, Email, Referral → Others, anything else → Priority). Click a number to see the enrollments.</div>
+    <div class="defs"><b>Leads</b> — Elite Call Audits → Leads tab, by Date, category from its Category column; <b>Wati Calling</b> and <b>Course Closure</b> leads come from those tabs of Priority leads – Master sheet (through the Other Leads tab of the Elite LSQ Assigned Leads sheet). A lead counts once in each category it came in as, and Grand Total counts each lead once. "Not With Elite" rows are left out.
+      <b>Enrollment</b> — revenue sheet "New enrollment" rows, counted once, in the column where the lead converted (the revenue sheet's Source: Chat, Incoming, Email, SQE, Referral → Others; if the Source does not say Priority and the number was a Wati Calling or Course Closure lead before it enrolled → that column; anything else → Priority). Click a number to see the enrollments.</div>
+  </div>
+
+  <div class="card">
+    <h2>Present stage by source <small id="stg-range"></small>
+      <span class="tabs" id="stgtabs"></span>
+      <select class="filter" id="stg-owner"><option value="">All owners</option></select>
+    </h2>
+    <div class="scroll"><table id="stg"></table></div>
+    <div class="defs"><b>Leads</b> — LeadSquared leads assigned to an Elite owner in the period (by <i>Assigned On</i>), each lead once, from the <i>Elite LSQ Assigned Leads</i> sheet, which refreshes from LeadSquared every 30 minutes.
+      <b>Stage</b> — the lead's present stage in LeadSquared. <b>Lead category</b> comes from the Elite Call Audits Leads tab ("Not in Leads tab" if the number isn't there); Report Type, Campaign, Funnel and Enquired course come from LeadSquared.</div>
   </div>
 
   <div class="grid2">
@@ -141,12 +152,13 @@
 <script>
 const REFRESH_MIN = (window.ELITE_CONFIG && ELITE_CONFIG.refreshMinutes) || 5;
 const $ = id => document.getElementById(id);
-let DATA = null, dayKey = "revenue", preset = "mtd";
+let DATA = null, dayKey = "revenue", preset = "mtd", stgSplit = "Lead category";
 
 const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 const fmtD = s => { const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
 const inr = n => "₹" + Math.round(n||0).toLocaleString("en-IN");
 const num = n => (n||0).toLocaleString("en-IN");
+const gc = t => "g-" + String(t).replace(/\W/g, "");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function pct(p){
   if (p === null || p === undefined) return '<span class="pct na">—</span>';
@@ -204,16 +216,16 @@ function render(){
   // ---- conversion table (same shape as the sheet report)
   const T = d.lead_types;
   let h = `<thead><tr><th class="o" rowspan="2">Owner</th>` +
-    T.map(t => `<th colspan="3" class="g-${t}">${t}</th>`).join("") +
+    T.map(t => `<th colspan="3" class="${gc(t)}">${t}</th>`).join("") +
     `<th colspan="3" class="g-Total">Grand Total</th></tr><tr class="sub">` +
-    T.map(() => `<th>Leads</th><th>Enrolled</th><th>Conv.</th>`).join("") +
-    `<th title="Each lead once">Leads</th><th>Enrolled</th><th title="Enrolled ÷ leads">Conv.</th></tr></thead><tbody>`;
+    T.map(() => `<th>Leads</th><th title="Enrolled">Enr.</th><th>Conv.</th>`).join("") +
+    `<th title="Each lead once">Leads</th><th title="Enrolled">Enr.</th><th title="Enrolled ÷ leads">Conv.</th></tr></thead><tbody>`;
   for (const r of d.conversion.rows.concat([d.conversion.total])) {
     const tot = r.owner === "Total";
     h += `<tr class="${tot?"total":""}"><td class="o">${esc(r.owner)}</td>` +
       T.map(t => { const c = r.types[t];
         const e = c.enroll ? `<td class="click" data-o="${tot?"":esc(r.owner)}" data-t="${t}">${c.enroll}</td>` : `<td>${c.enroll}</td>`;
-        return `<td class="g-${t}">${c.assign}</td>${e}<td>${pct(c.conv)}</td>`; }).join("") +
+        return `<td class="${gc(t)}">${c.assign}</td>${e}<td>${pct(c.conv)}</td>`; }).join("") +
       `<td class="g-Total"><b>${r.total.unique}</b></td>` +
       (r.total.enroll ? `<td class="click" data-o="${tot?"":esc(r.owner)}" data-t="">${r.total.enroll}</td>` : `<td>0</td>`) +
       `<td>${pct(r.total.conv)}</td></tr>`;
@@ -233,6 +245,13 @@ function render(){
 
   drawDays();
 
+  // ---- present stage by source
+  $("stg-range").textContent = range;
+  const so2 = $("stg-owner"), keep2 = so2.value;
+  so2.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
+  so2.value = keep2;
+  drawStages();
+
   // ---- enrollment list filters
   const so = $("enr-owner"), st = $("enr-type"), keepO = so.value, keepT = st.value;
   so.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
@@ -250,12 +269,30 @@ function drawDays(){
   $("xl").innerHTML = days.map(x => `<div>${x.date.slice(8)}/${x.date.slice(5,7)}</div>`).join("");
 }
 
+function drawStages(){
+  const S = DATA.stages;
+  if (!S) {
+    $("stgtabs").innerHTML = "";
+    $("stg").innerHTML = `<tbody><tr><td class="muted">The Elite LSQ Assigned Leads sheet could not be read. Check that it is shared as "Anyone with the link → Viewer" and that its LeadSquared sync has run (Sync Log tab).</td></tr></tbody>`;
+    return;
+  }
+  $("stgtabs").innerHTML = S.splits.map(s => `<button data-s="${esc(s)}" class="${s===stgSplit?"on":""}">${esc(s)}</button>`).join("");
+  const p = EliteData.stagePivot(S, stgSplit, $("stg-owner").value);
+  if (!p.rows.length) { $("stg").innerHTML = `<tbody><tr><td class="muted">No leads assigned in this period.</td></tr></tbody>`; return; }
+  const cellN = (n, tot) => n ? `<td${tot?' class="g-Total"':""}>${n}</td>` : `<td class="muted">·</td>`;
+  $("stg").innerHTML = `<thead><tr><th class="o">${esc(p.split)}</th><th class="g-Total">Total</th>` +
+    p.stages.map(g => `<th style="white-space:normal;min-width:84px">${esc(g)}</th>`).join("") + `</tr></thead><tbody>` +
+    p.rows.concat([p.total]).map(r => { const tot = r.source === "Total";
+      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.source)}</td><td class="g-Total"><b>${r.total}</b></td>` +
+        p.stages.map(g => tot ? `<td>${r.by[g]}</td>` : cellN(r.by[g])).join("") + `</tr>`; }).join("") + "</tbody>";
+}
+
 function drawEnrollments(){
   const o = $("enr-owner").value, t = $("enr-type").value;
   const rows = (DATA.enrollments||[]).filter(r => (!o || r.owner === o) && (!t || r.type === t));
   $("enr-count").textContent = `${rows.length} shown`;
   $("enr").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Type</th><th class="o">Student</th><th class="o">Course</th><th class="o">Source</th><th>Amount</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(r => `<tr><td>${fmtD(r.date)}</td><td class="o">${esc(r.owner)}</td><td><span class="tag g-${r.type}">${r.type}</span></td><td class="o">${esc(r.name)}</td><td class="o" style="white-space:normal;max-width:420px">${esc(r.course)}</td><td class="o">${esc(r.source)}</td><td>${inr(r.amount)}</td></tr>`).join("")
+    (rows.length ? rows.map(r => `<tr><td>${fmtD(r.date)}</td><td class="o">${esc(r.owner)}</td><td><span class="tag ${gc(r.type)}">${r.type}</span></td><td class="o">${esc(r.name)}</td><td class="o" style="white-space:normal;max-width:420px">${esc(r.course)}</td><td class="o">${esc(r.source)}</td><td>${inr(r.amount)}</td></tr>`).join("")
       : `<tr><td colspan="7" class="muted">No enrollments.</td></tr>`) + "</tbody>";
 }
 
@@ -265,6 +302,8 @@ $("refresh").onclick = () => load(true);
 $("daytabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; dayKey = b.dataset.k;
   document.querySelectorAll("#daytabs button").forEach(x => x.classList.toggle("on", x === b)); drawDays(); };
 $("enr-owner").onchange = drawEnrollments; $("enr-type").onchange = drawEnrollments;
+$("stgtabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; stgSplit = b.dataset.s; drawStages(); };
+$("stg-owner").onchange = drawStages;
 $("conv").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
   $("enr-owner").value = c.dataset.o; $("enr-type").value = c.dataset.t; drawEnrollments();
   $("enr").scrollIntoView({behavior:"smooth", block:"start"}); };
