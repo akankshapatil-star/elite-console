@@ -100,8 +100,28 @@
   <div class="card">
     <h2>Lead to Enrollment Conversion <small id="conv-range"></small></h2>
     <table id="conv" class="fit"></table>
-    <div class="defs"><b>Leads</b> — Elite Call Audits → Leads tab, by Date, category from its Category column; <b>Wati Calling</b> and <b>Course Closure</b> leads come from those tabs of Priority leads – Master sheet (through the Other Leads tab of the Elite LSQ Assigned Leads sheet). A lead counts once in each category it came in as, and Grand Total counts each lead once. "Not With Elite" rows are left out.
+    <div class="defs"><b>Leads</b> — Elite Call Audits → Leads tab, by Date, category from its Category column; <b>Wati Calling</b> and <b>Course Closure</b> leads come from the Wati Leads and Course Closure Leads tabs of Elite Call Audits (combined in its Console Other Leads tab), by their date, under their present owner. A lead counts once in each category it came in as, and Grand Total counts each lead once. "Not With Elite" rows are left out.
       <b>Enrollment</b> — revenue sheet "New enrollment" rows, counted once, in the column where the lead converted (the revenue sheet's Source: Chat, Incoming, Email, SQE, Referral → Others; if the Source does not say Priority and the number was a Wati Calling or Course Closure lead before it enrolled → that column; anything else → Priority). Click a number to see the enrollments.</div>
+  </div>
+
+  <div class="card">
+    <h2>Wati &amp; Course Closure calling <small id="cl-range"></small>
+      <span class="tabs" id="cltabs"></span>
+    </h2>
+    <div class="scroll"><table id="cl" class="fit"></table></div>
+    <div id="cl-list-wrap" style="display:none;margin-top:14px">
+      <h2 style="font-size:14px;margin:0 0 8px">Leads <small id="cl-list-title"></small>
+        <select class="filter" id="cl-owner"><option value="">All owners</option></select>
+        <select class="filter" id="cl-show" style="margin-left:0">
+          <option value="not">Not called today</option><option value="called">Called today</option>
+          <option value="never">Never dialled in LSQ</option><option value="enr">Enrolled</option><option value="">All</option>
+        </select>
+      </h2>
+      <div class="scroll" style="max-height:420px;overflow:auto"><table id="cl-list"></table></div>
+    </div>
+    <div class="defs"><b>Leads</b> — Wati Calling and Course Closure leads with an Elite present owner, by their list date in the period ("Not With Elite" left out).
+      <b>Called today / Dials today</b> — outbound calls to the number in today's Current Day Call Log. <b>LSQ dials</b> — LeadSquared's phone call counter (MTD Data, refreshed every 2 hours); <b>Never dialled</b> = counter 0.
+      <b>Stage</b> — present stage in LeadSquared. Click a number to list those leads.</div>
   </div>
 
   <div class="card">
@@ -152,7 +172,7 @@
 <script>
 const REFRESH_MIN = (window.ELITE_CONFIG && ELITE_CONFIG.refreshMinutes) || 5;
 const $ = id => document.getElementById(id);
-let DATA = null, dayKey = "revenue", preset = "mtd", stgSplit = "Lead category";
+let DATA = null, dayKey = "revenue", preset = "mtd", stgSplit = "Lead category", clType = "";
 
 const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 const fmtD = s => { const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
@@ -245,6 +265,13 @@ function render(){
 
   drawDays();
 
+  // ---- Wati / Course Closure calling
+  $("cl-range").textContent = range;
+  const co = $("cl-owner"), keepC = co.value;
+  co.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
+  co.value = keepC;
+  drawCalling();
+
   // ---- present stage by source
   $("stg-range").textContent = range;
   const so2 = $("stg-owner"), keep2 = so2.value;
@@ -287,6 +314,36 @@ function drawStages(){
         p.stages.map(g => tot ? `<td>${r.by[g]}</td>` : cellN(r.by[g])).join("") + `</tr>`; }).join("") + "</tbody>";
 }
 
+function drawCalling(){
+  const C = DATA.calling;
+  $("cltabs").innerHTML = [["", "Both"]].concat((C ? C.types : []).map(t => [t, t]))
+    .map(([v, l]) => `<button data-t="${esc(v)}" class="${v===clType?"on":""}">${esc(l)}</button>`).join("");
+  const s = EliteData.callingSummary(C, clType, DATA.owners);
+  if (!s.total.leads) { $("cl").innerHTML = `<tbody><tr><td class="muted">No Wati Calling or Course Closure leads in this period.</td></tr></tbody>`; drawCallList(); return; }
+  const ck = (n, o, show, extra) => n ? `<td class="click${extra||""}" data-o="${o}" data-s="${show}">${n}</td>` : `<td class="muted">0</td>`;
+  $("cl").innerHTML = `<thead><tr><th class="o">Owner</th><th class="g-Total">Leads</th><th>Called today</th><th>Not called today</th>` +
+    `<th>Dials today</th><th>LSQ dials</th><th title="LSQ dials ÷ leads">Avg LSQ dials</th><th>Never dialled</th><th>Enrolled</th>` +
+    s.stages.map(g => `<th style="white-space:normal">${esc(g)}</th>`).join("") + `</tr></thead><tbody>` +
+    s.rows.concat([s.total]).map(r => { const tot = r.owner === "Total", o = tot ? "" : esc(r.owner);
+      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.owner)}</td>` + ck(r.leads, o, "", " g-Total") +
+        ck(r.called, o, "called") + ck(r.not_called, o, "not") + `<td>${r.dials_today}</td><td>${num(r.lsq_dials)}</td>` +
+        `<td>${r.avg_lsq === null ? "—" : r.avg_lsq.toFixed(1)}</td>` + ck(r.never, o, "never") + ck(r.enrolled, o, "enr") +
+        s.stages.map(g => r.by[g] ? `<td>${r.by[g]}</td>` : `<td class="muted">·</td>`).join("") + `</tr>`; }).join("") + "</tbody>";
+  drawCallList();
+}
+
+function drawCallList(){
+  if ($("cl-list-wrap").style.display === "none") return;
+  const o = $("cl-owner").value, show = $("cl-show").value;
+  const rows = (DATA.calling ? DATA.calling.leads : []).filter(l => (!clType || l.type === clType) && (!o || l.owner === o) &&
+    (show === "not" ? !l.today : show === "called" ? l.today > 0 : show === "never" ? !(Number(l.lsq) > 0) : show === "enr" ? l.enrolled : true));
+  $("cl-list-title").textContent = `${rows.length} shown`;
+  $("cl-list").innerHTML = `<thead><tr><th>Date</th><th>Type</th><th class="o">Owner</th><th class="o">Name</th><th>Phone</th><th class="o">Present stage</th><th>LSQ dials</th><th>Calls today</th><th>Enrolled</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(l => `<tr><td>${fmtD(l.date)}</td><td><span class="tag ${gc(l.type)}">${esc(l.type)}</span></td><td class="o">${esc(l.owner)}</td>` +
+      `<td class="o">${esc(l.name)}</td><td>${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td>${esc(l.lsq || "—")}</td><td>${l.today}</td><td>${l.enrolled ? "✓" : ""}</td></tr>`).join("")
+      : `<tr><td colspan="9" class="muted">No leads.</td></tr>`) + "</tbody>";
+}
+
 function drawEnrollments(){
   const o = $("enr-owner").value, t = $("enr-type").value;
   const rows = (DATA.enrollments||[]).filter(r => (!o || r.owner === o) && (!t || r.type === t));
@@ -304,6 +361,11 @@ $("daytabs").onclick = e => { const b = e.target.closest("button"); if (!b) retu
 $("enr-owner").onchange = drawEnrollments; $("enr-type").onchange = drawEnrollments;
 $("stgtabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; stgSplit = b.dataset.s; drawStages(); };
 $("stg-owner").onchange = drawStages;
+$("cltabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; clType = b.dataset.t; drawCalling(); };
+$("cl").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
+  $("cl-owner").value = c.dataset.o; $("cl-show").value = c.dataset.s; $("cl-list-wrap").style.display = ""; drawCallList();
+  $("cl-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"}); };
+$("cl-owner").onchange = drawCallList; $("cl-show").onchange = drawCallList;
 $("conv").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
   $("enr-owner").value = c.dataset.o; $("enr-type").value = c.dataset.t; drawEnrollments();
   $("enr").scrollIntoView({behavior:"smooth", block:"start"}); };
