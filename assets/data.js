@@ -296,8 +296,10 @@
 
     // --- Wati Calling and Course Closure leads (Other Leads tab): always counted from their own lists
     const otherByPhone = new Map();                 // phone -> [{d, t}] for matching enrollments
+    const callLeads = [];                           // Wati / Course Closure leads with their calling status
     if (data.other) {
-      const t = data.other, cT = col(t, "Type"), cD = col(t, "Date"), cO = col(t, "Owner"), cPh = col(t, "Phone");
+      const t = data.other, cT = col(t, "Type"), cD = col(t, "Date"), cO = col(t, "Owner"), cPh = col(t, "Phone"),
+        cSt = col(t, "Lead stage", "Present stage"), cLsq = col(t, "LSQ dials"), cTd = col(t, "Calls today"), cNm = col(t, "Name");
       if (cT < 0 || cD < 0 || cO < 0 || cPh < 0) warnings.push("The Other Leads tab is missing 'Type', 'Date', 'Owner' or 'Phone'.");
       else {
         const rows = [];
@@ -308,6 +310,9 @@
           if (!inRange(d, start, end)) continue;
           const o = match(r[cO]); if (!o) continue;
           rows.push({ o, d, t: ty, k: p || cell(r, cPh).trim() || Math.random() });
+          callLeads.push({ type: ty, date: d, owner: o, phone: p || cell(r, cPh).trim(), name: cell(r, cNm).trim(),
+            stage: cell(r, cSt).trim() || "(no stage)", lsq: cLsq >= 0 ? cell(r, cLsq).trim() : "",
+            today: Number(cell(r, cTd)) || 0 });
         }
         take(rows);
       }
@@ -402,9 +407,23 @@
         ". Add them to the owner list in assets/config.js if they belong here.");
 
     enrollRows.sort((a, b) => (b.date + b.owner).localeCompare(a.date + a.owner));
+
+    // Wati / Course Closure calling status: mark leads that have enrolled (any revenue "New enrollment" on or after the lead date)
+    const enrolledOn = new Map();
+    for (const t of data.revenue) {
+      const cPh = col(t, "Contact No", "Contact_No"), cE = col(t, "Enrollment"), cD = col(t, "Date");
+      if (cPh < 0 || cE < 0 || cD < 0) continue;
+      for (const r of t.r) if (norm(r[cE]) === "new enrollment") {
+        const p = phone10(r[cPh]), d = day(r[cD]); if (p && d && (!enrolledOn.has(p) || d < enrolledOn.get(p))) enrolledOn.set(p, d);
+      }
+    }
+    callLeads.forEach(l => { const e = enrolledOn.get(phone10(l.phone)); l.enrolled = !!(e && e >= l.date); });
+    callLeads.sort((a, b) => (b.date + a.owner).localeCompare(a.date + b.owner));
+    const calling = { types: OTHER_TYPES, leads: callLeads };
+
     const stages = stageLeads(data.lsq, start, end, match, warnings);
     return {
-      stages,
+      stages, calling,
       start, end, owners, lead_types: LEAD_TYPES,
       kpis: { revenue: revTotal.revenue, enrollments: ge, balance_payments: revTotal.balance, leads: gu, lead_rows: ga,
         lead_conv: pct(ge, gu), fup: tf, fup_conv: pct(te, tf), top: revRows[0] && revRows[0].revenue > 0 ? revRows[0].owner : null },
@@ -439,6 +458,22 @@
       leads.push(lead);
     }
     return { splits: STAGE_SPLITS, leads };
+  }
+
+  /** Owner rows for the Wati / Course Closure calling card. `type` "" = both. */
+  function callingSummary(calling, type, owners) {
+    const leads = (calling ? calling.leads : []).filter(l => !type || l.type === type);
+    const stCount = new Map(); leads.forEach(l => stCount.set(l.stage, (stCount.get(l.stage) || 0) + 1));
+    const stages = [...stCount.keys()].sort((a, b) => stCount.get(b) - stCount.get(a) || a.localeCompare(b));
+    const one = (owner, mine) => {
+      const lsqTot = sum(mine.map(l => Number(l.lsq) || 0));
+      return { owner, leads: mine.length, called: mine.filter(l => l.today > 0).length, not_called: mine.filter(l => !l.today).length,
+        dials_today: sum(mine.map(l => l.today)), lsq_dials: lsqTot, avg_lsq: mine.length ? round2(lsqTot / mine.length) : null,
+        never: mine.filter(l => !(Number(l.lsq) > 0)).length, enrolled: mine.filter(l => l.enrolled).length,
+        by: Object.fromEntries(stages.map(g => [g, mine.filter(l => l.stage === g).length])) };
+    };
+    const rows = owners.map(o => one(o, leads.filter(l => l.owner === o))).filter(r => r.leads);
+    return { type: type || "", stages, rows, total: one("Total", leads), leads };
   }
 
   /** Rows = values of `split`, columns = present stages, both ordered by count. */
@@ -534,8 +569,8 @@
       const { data, errors } = await loadAll(start, force);
       return Object.assign(buildFollowups(data, start, end, isoOf(new Date())), { errors, generated_at: nowText() });
     },
-    stagePivot,
+    stagePivot, callingSummary,
     // exposed for checking
-    _internal: { day, stamp, phone10, parseCSV, table, col, build, buildFollowups, ownerMatcher, stageLeads, stagePivot },
+    _internal: { callingSummary, day, stamp, phone10, parseCSV, table, col, build, buildFollowups, ownerMatcher, stageLeads, stagePivot },
   };
 })();

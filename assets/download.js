@@ -40,6 +40,18 @@
           for (const r of pv.rows.concat([pv.total])) rows.push([r.source, r.total, ...pv.stages.map(g => r.by[g] || 0)]);
         }
       }
+      if (d.calling && d.calling.leads.length && window.EliteData) {
+        const cs = window.EliteData.callingSummary(d.calling, "", d.owners);
+        rows.push([]);
+        rows.push(["WATI & COURSE CLOSURE CALLING"]);
+        rows.push(["Owner", "Leads", "Called today", "Not called today", "Dials today", "LSQ dials", "Avg LSQ dials", "Never dialled", "Enrolled", ...cs.stages]);
+        for (const r of cs.rows.concat([cs.total])) rows.push([r.owner, r.leads, r.called, r.not_called, r.dials_today, r.lsq_dials,
+          r.avg_lsq === null ? "" : r.avg_lsq, r.never, r.enrolled, ...cs.stages.map(g => r.by[g] || 0)]);
+        rows.push([]);
+        rows.push(["WATI & COURSE CLOSURE LEADS"]);
+        rows.push(["Date", "Type", "Owner", "Name", "Phone", "Present stage", "LSQ dials", "Calls today", "Enrolled"]);
+        for (const l of d.calling.leads) rows.push([l.date, l.type, l.owner, l.name, l.phone, l.stage, l.lsq, l.today, l.enrolled ? "Yes" : "No"]);
+      }
       rows.push([]);
       rows.push(["ENROLLMENTS"]);
       rows.push(["Date", "Owner", "Type", "Student", "Course", "Source", "Amount"]);
