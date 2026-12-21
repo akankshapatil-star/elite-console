@@ -12,7 +12,7 @@ window.ELITE_CONFIG = {
   // Owners shown on the console, in this order.
   owners: [
     "Faisal Bashir", "Pratishta Yadav", "Priya Singh", "Rawshid Amin Khan", "Rohit Agarwal",
-    "Shaziya Khan", "Sonali Singh", "Suhail Showkat", "Swati Jha", "Piyush Singh", "Salma Mallick",
+    "Shaziya Khan", "Sonali Singh", "Suhail Showkat", "Swati Jha", "Piyush Singh",
   ],
 
   // Other spellings the sheets use:  "wrong spelling": "Right Name"
