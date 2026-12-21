@@ -42,6 +42,13 @@ window.ELITE_CONFIG = {
     fup: { id: "1v_ull28r-ryWHT5eIJkkpvOXyW5336v9FXwmZfEbAew", gid: "0" },
     fupToday: { id: "1v_ull28r-ryWHT5eIJkkpvOXyW5336v9FXwmZfEbAew", gid: "1374498339" },
 
+    // Present stage by source — "Elite LSQ Assigned Leads" sheet, LSQ Assigned tab.
+    // Filled from LeadSquared (leads by Assigned On) by the sheet's Apps Script every 30 minutes.
+    lsq: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "0" },
+    // Wati Calling + Course Closure leads — same sheet, Other Leads tab (pulled from
+    // Priority leads – Master sheet by IMPORTRANGE, so that sheet can stay private).
+    other: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "104" },
+
     // Original lead sheets — give the category for audit tabs without one (November),
     // and the leads for any day no audit tab covers yet.
     hp: { id: "1rMkcaLBki5vyNRkl-RAz9gCNp4O20wD1Ku5Cdi4Bd_M", gid: "0" },

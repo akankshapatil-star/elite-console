@@ -30,6 +30,16 @@
       rows.push(["REVENUE BY OWNER"]);
       rows.push(["Owner", "New enrollments", "Balance payments", "New revenue", "Balance revenue", "Total revenue"]);
       for (const r of d.revenue.rows.concat([d.revenue.total])) rows.push([r.owner, r.new, r.balance, r.new_revenue, r.balance_revenue, r.revenue]);
+      if (d.stages && window.EliteData) {
+        for (const split of d.stages.splits) {
+          const pv = window.EliteData.stagePivot(d.stages, split, "");
+          if (!pv.rows.length) continue;
+          rows.push([]);
+          rows.push([`PRESENT STAGE BY SOURCE — ${split.toUpperCase()} (leads by Assigned On in LeadSquared)`]);
+          rows.push([split, "Total", ...pv.stages]);
+          for (const r of pv.rows.concat([pv.total])) rows.push([r.source, r.total, ...pv.stages.map(g => r.by[g] || 0)]);
+        }
+      }
       rows.push([]);
       rows.push(["ENROLLMENTS"]);
       rows.push(["Date", "Owner", "Type", "Student", "Course", "Source", "Amount"]);

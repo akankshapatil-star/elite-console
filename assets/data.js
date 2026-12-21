@@ -6,7 +6,8 @@
 (function () {
   "use strict";
   const CFG = window.ELITE_CONFIG;
-  const LEAD_TYPES = ["Priority", "Chat", "Incoming", "Email", "SQE", "Others"];
+  const LEAD_TYPES = ["Priority", "Chat", "Incoming", "Email", "SQE", "Wati Calling", "Course Closure", "Others"];
+  const OTHER_TYPES = ["Wati Calling", "Course Closure"];     // counted from the "Other Leads" tab
   const ORDER = ["Chat", "Incoming", "Email", "SQE", "Priority", "Others"];
   const FUP_STAGE = "follow up for closure";
   const GS = "https://docs.google.com/spreadsheets/d/";
@@ -113,7 +114,7 @@
     const safe = (p) => p.catch(e => { errors.push(e.message || String(e)); return null; });
     const many = (list, label) => Promise.all((list || []).map((s, i) =>
       safe(readSheet(s, list.length > 1 ? `${label} (link ${i + 1})` : label, force))));
-    const [revenue, audit, fup, fupToday, hp, cer, incoming, sqe] = await Promise.all([
+    const [revenue, audit, fup, fupToday, hp, cer, incoming, sqe, lsq, other] = await Promise.all([
       many(S.revenue, "The revenue sheet"),
       many(S.audit, "The Elite Call Audits sheet"),
       S.fup ? safe(readFupLog(S.fup, start, force)) : null,
@@ -122,8 +123,10 @@
       S.cer ? safe(readSheet(S.cer, "The Chat/Email leads sheet", force)) : null,
       S.incoming ? safe(readSheet(S.incoming, "The Incoming leads sheet", force)) : null,
       S.sqe ? safe(readSheet(S.sqe, "The SQE leads sheet", force)) : null,
+      S.lsq ? safe(readSheet(S.lsq, "The Elite LSQ Assigned Leads sheet", force)) : null,
+      S.other ? safe(readSheet(S.other, "The Other Leads tab (Wati Calling, Course Closure)", force)) : null,
     ]);
-    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe }, errors };
+    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe, lsq, other }, errors };
   }
 
   // ------------------------------------------------------------------ owners
@@ -291,12 +294,36 @@
       }
     }
 
+    // --- Wati Calling and Course Closure leads (Other Leads tab): always counted from their own lists
+    const otherByPhone = new Map();                 // phone -> [{d, t}] for matching enrollments
+    if (data.other) {
+      const t = data.other, cT = col(t, "Type"), cD = col(t, "Date"), cO = col(t, "Owner"), cPh = col(t, "Phone");
+      if (cT < 0 || cD < 0 || cO < 0 || cPh < 0) warnings.push("The Other Leads tab is missing 'Type', 'Date', 'Owner' or 'Phone'.");
+      else {
+        const rows = [];
+        for (const r of t.r) {
+          const ty = OTHER_TYPES.find(x => norm(x) === norm(r[cT])); if (!ty) continue;
+          const d = day(r[cD]), p = phone10(r[cPh]);
+          if (p && d) { if (!otherByPhone.has(p)) otherByPhone.set(p, []); otherByPhone.get(p).push({ d, t: ty }); }
+          if (!inRange(d, start, end)) continue;
+          const o = match(r[cO]); if (!o) continue;
+          rows.push({ o, d, t: ty, k: p || cell(r, cPh).trim() || Math.random() });
+        }
+        take(rows);
+      }
+    }
+    /** The Wati / Course Closure list a number was on most recently, on or before `d`. */
+    const otherTypeOf = (p, d) => {
+      const hits = (otherByPhone.get(p) || []).filter(x => x.d <= d).sort((a, b) => b.d.localeCompare(a.d));
+      return hits.length ? hits[0].t : null;
+    };
+
     // --- revenue & enrollments
     const enrollRows = [], unmatched = {};
     for (const t of data.revenue) {
       const cCaller = col(t, "Caller name"), cD = col(t, "Date"), cE = col(t, "Enrollment"), cS = col(t, "Source"),
         cTeam = col(t, "Team Name", "Team"), cA = col(t, "Retained revenue", "Fee paid", "Total fees paid"),
-        cName = col(t, "Name"), cCourse = col(t, "Course");
+        cName = col(t, "Name"), cCourse = col(t, "Course"), cPhone = col(t, "Contact No", "Contact_No");
       if (cCaller < 0 || cD < 0 || cE < 0) { warnings.push("A revenue tab is missing 'Caller name', 'Date' or 'Enrollment'."); continue; }
       for (const r of t.r) {
         const d = day(r[cD]); if (!inRange(d, start, end)) continue;
@@ -309,7 +336,10 @@
         }
         const kind = norm(r[cE]), amt = money(cell(r, cA));
         if (kind === "new enrollment") {
-          const ty = enrollmentType(cell(r, cS));
+          let ty = enrollmentType(cell(r, cS));
+          // The revenue sheet has no Wati / Course Closure source: a "Priority" by default (Source doesn't say
+          // Priority) goes to Wati Calling or Course Closure when the number was on that list before enrolling.
+          if (ty === "Priority" && !norm(cell(r, cS)).includes("priority")) ty = otherTypeOf(phone10(cell(r, cPhone)), d) || ty;
           enroll[o][ty]++; revenue[o].new++; dayRow(d).enrollments++;
           enrollRows.push({ date: d, owner: o, type: ty, name: cell(r, cName), course: cell(r, cCourse), source: cell(r, cS), amount: amt });
         } else if (kind.includes("balance")) {
@@ -372,7 +402,9 @@
         ". Add them to the owner list in assets/config.js if they belong here.");
 
     enrollRows.sort((a, b) => (b.date + b.owner).localeCompare(a.date + a.owner));
+    const stages = stageLeads(data.lsq, start, end, match, warnings);
     return {
+      stages,
       start, end, owners, lead_types: LEAD_TYPES,
       kpis: { revenue: revTotal.revenue, enrollments: ge, balance_payments: revTotal.balance, leads: gu, lead_rows: ga,
         lead_conv: pct(ge, gu), fup: tf, fup_conv: pct(te, tf), top: revRows[0] && revRows[0].revenue > 0 ? revRows[0].owner : null },
@@ -382,6 +414,47 @@
       days: Object.keys(days).sort().map(k => days[k]),
       enrollments: enrollRows, warnings,
     };
+  }
+
+  // ------------------------------------------------------------------ present stage by source
+  // Leads from the "LSQ Assigned" tab (LeadSquared, by Assigned On), Elite owners only, one row per lead.
+  const STAGE_SPLITS = ["Lead category", "Report Type", "Campaign", "Funnel", "Enquired course"];
+
+  function stageLeads(t, start, end, match, warnings) {
+    if (!t) return null;
+    const ix = { ph: col(t, "Phone"), pid: col(t, "Prospect ID"), o: col(t, "Owner"), d: col(t, "Assigned date", "Assigned On"),
+      st: col(t, "Present stage") };
+    const splitIx = Object.fromEntries(STAGE_SPLITS.map(s => [s, col(t, s)]));
+    if (ix.o < 0 || ix.d < 0 || ix.st < 0) {
+      warnings.push("The LSQ Assigned tab is missing 'Owner', 'Assigned date' or 'Present stage'.");
+      return null;
+    }
+    const seen = new Set(), leads = [];
+    for (const r of t.r) {
+      const d = day(r[ix.d]); if (!inRange(d, start, end)) continue;
+      const o = match(r[ix.o]); if (!o) continue;
+      const key = cell(r, ix.pid).trim() || phone10(cell(r, ix.ph)); if (key && seen.has(key)) continue; seen.add(key);
+      const lead = { owner: o, date: d, stage: cell(r, ix.st).trim() || "(no stage)" };
+      for (const s of STAGE_SPLITS) lead[s] = cell(r, splitIx[s]).trim() || "(blank)";
+      leads.push(lead);
+    }
+    return { splits: STAGE_SPLITS, leads };
+  }
+
+  /** Rows = values of `split`, columns = present stages, both ordered by count. */
+  function stagePivot(stages, split, owner) {
+    const leads = (stages ? stages.leads : []).filter(l => !owner || l.owner === owner);
+    const cnt = new Map(), stTot = new Map(), srcTot = new Map();
+    for (const l of leads) {
+      const s = l[split] || "(blank)", g = l.stage;
+      cnt.set(s + "\u0000" + g, (cnt.get(s + "\u0000" + g) || 0) + 1);
+      stTot.set(g, (stTot.get(g) || 0) + 1); srcTot.set(s, (srcTot.get(s) || 0) + 1);
+    }
+    const byCount = m => [...m.keys()].sort((a, b) => m.get(b) - m.get(a) || a.localeCompare(b));
+    const cols = byCount(stTot), rowsK = byCount(srcTot);
+    const rows = rowsK.map(s => ({ source: s, total: srcTot.get(s), by: Object.fromEntries(cols.map(g => [g, cnt.get(s + "\u0000" + g) || 0])) }));
+    return { split, owner: owner || "", stages: cols, rows,
+      total: { source: "Total", total: leads.length, by: Object.fromEntries(cols.map(g => [g, stTot.get(g)])) } };
   }
 
   // ------------------------------------------------------------------ follow-up leads page
@@ -448,7 +521,7 @@
   // colour for the SQE column (the pages' stylesheets predate it)
   if (typeof document !== "undefined") {
     const st = document.createElement("style");
-    st.textContent = ".g-SQE{background:#d4efe9}";
+    st.textContent = ".g-SQE{background:#d4efe9} .g-WatiCalling{background:#dcf5d3} .g-CourseClosure{background:#f9dde6}";
     document.head.appendChild(st);
   }
 
@@ -461,7 +534,8 @@
       const { data, errors } = await loadAll(start, force);
       return Object.assign(buildFollowups(data, start, end, isoOf(new Date())), { errors, generated_at: nowText() });
     },
+    stagePivot,
     // exposed for checking
-    _internal: { day, stamp, phone10, parseCSV, table, col, build, buildFollowups, ownerMatcher },
+    _internal: { day, stamp, phone10, parseCSV, table, col, build, buildFollowups, ownerMatcher, stageLeads, stagePivot },
   };
 })();
