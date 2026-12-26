@@ -342,9 +342,10 @@
         const kind = norm(r[cE]), amt = money(cell(r, cA));
         if (kind === "new enrollment") {
           let ty = enrollmentType(cell(r, cS));
-          // The revenue sheet has no Wati / Course Closure source: a "Priority" by default (Source doesn't say
-          // Priority) goes to Wati Calling or Course Closure when the number was on that list before enrolling.
-          if (ty === "Priority" && !norm(cell(r, cS)).includes("priority")) ty = otherTypeOf(phone10(cell(r, cPhone)), d) || ty;
+          // The revenue sheet has no Wati / Course Closure source: an enrollment that would count as Priority
+          // (including Source "High Priority") goes to Wati Calling or Course Closure when the number was on
+          // that list on or before the enrollment date.
+          if (ty === "Priority") ty = otherTypeOf(phone10(cell(r, cPhone)), d) || ty;
           enroll[o][ty]++; revenue[o].new++; dayRow(d).enrollments++;
           enrollRows.push({ date: d, owner: o, type: ty, name: cell(r, cName), course: cell(r, cCourse), source: cell(r, cS), amount: amt });
         } else if (kind.includes("balance")) {
