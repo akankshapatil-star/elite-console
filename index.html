@@ -226,7 +226,7 @@ function render(){
   const k = d.kpis;
   $("kpis").innerHTML = [
     ["Revenue", inr(k.revenue), k.top ? "Top: " + esc(k.top) : ""],
-    ["New enrollments", num(k.enrollments), num(k.balance_payments) + " balance payments"],
+    ["New enrollments", num(k.enrollments), ""],
     ["Leads assigned", num(k.leads), k.lead_rows !== k.leads ? `${num(k.lead_rows)} across lead types` : "each lead once"],
     ["Lead conversion", k.lead_conv === null ? "—" : k.lead_conv.toFixed(2) + "%", "enrollments ÷ unique leads"],
     ["Follow ups", num(k.fup), "moved to Follow Up For Closure"],
