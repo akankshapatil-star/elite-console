@@ -296,6 +296,8 @@
 
     // --- Wati Calling and Course Closure leads (Other Leads tab): always counted from their own lists
     const otherByPhone = new Map();                 // phone -> [{d, t}] for matching enrollments
+    const otherEnrolled = new Map();                // phone -> type, for every audit lead at stage "Course Enrolled"
+    const auditEnrolls = [];                        // audit leads in the period at stage "Course Enrolled"
     const callLeads = [];                           // Wati / Course Closure leads with their calling status
     if (data.other) {
       const t = data.other, cT = col(t, "Type"), cD = col(t, "Date"), cO = col(t, "Owner"), cPh = col(t, "Phone"),
@@ -307,8 +309,11 @@
           const ty = OTHER_TYPES.find(x => norm(x) === norm(r[cT])); if (!ty) continue;
           const d = day(r[cD]), p = phone10(r[cPh]);
           if (p && d) { if (!otherByPhone.has(p)) otherByPhone.set(p, []); otherByPhone.get(p).push({ d, t: ty }); }
+          const isEnr = cSt >= 0 && norm(r[cSt]) === "course enrolled";
+          if (isEnr && p) otherEnrolled.set(p, ty);
           if (!inRange(d, start, end)) continue;
           const o = match(r[cO]); if (!o) continue;
+          if (isEnr) auditEnrolls.push({ o, d, t: ty, p, name: cell(r, cNm).trim() });
           rows.push({ o, d, t: ty, k: p || cell(r, cPh).trim() || Math.random() });
           callLeads.push({ type: ty, date: d, owner: o, phone: p || cell(r, cPh).trim(), name: cell(r, cNm).trim(),
             stage: cell(r, cSt).trim() || "(no stage)", lsq: cLsq >= 0 ? cell(r, cLsq).trim() : "",
@@ -342,12 +347,14 @@
         const kind = norm(r[cE]), amt = money(cell(r, cA));
         if (kind === "new enrollment") {
           let ty = enrollmentType(cell(r, cS));
-          // The revenue sheet has no Wati / Course Closure source: an enrollment that would count as Priority
-          // (including Source "High Priority") goes to Wati Calling or Course Closure when the number was on
-          // that list on or before the enrollment date.
-          if (ty === "Priority") ty = otherTypeOf(phone10(cell(r, cPhone)), d) || ty;
-          enroll[o][ty]++; revenue[o].new++; dayRow(d).enrollments++;
-          enrollRows.push({ date: d, owner: o, type: ty, name: cell(r, cName), course: cell(r, cCourse), source: cell(r, cS), amount: amt });
+          revenue[o].new++; dayRow(d).enrollments++;
+          // Wati Calling / Course Closure enrollments are counted from the Elite Call Audits sheet (Lead stage
+          // "Course Enrolled"), below. A revenue row for one of those numbers is not counted again in another column.
+          const ph = phone10(cell(r, cPhone));
+          if (!otherEnrolled.has(ph)) {
+            enroll[o][ty]++;
+            enrollRows.push({ date: d, owner: o, type: ty, name: cell(r, cName), course: cell(r, cCourse), source: cell(r, cS), amount: amt });
+          }
         } else if (kind.includes("balance")) {
           revenue[o].balance++; revenue[o].balance_revenue += amt;
         }
@@ -355,6 +362,29 @@
       }
     }
 
+    // Wati Calling / Course Closure enrollments: audit leads in the period at stage "Course Enrolled", by lead date
+    // and present owner. Course and amount come from the revenue sheet's "New enrollment" row for the number, if any.
+    {
+      const revByPhone = new Map();
+      for (const t of data.revenue) {
+        const cPh = col(t, "Contact No", "Contact_No"), cE = col(t, "Enrollment"), cD = col(t, "Date"), cS = col(t, "Source"),
+          cC = col(t, "Course"), cA = col(t, "Retained revenue", "Fee paid", "Total fees paid");
+        if (cPh < 0 || cE < 0) continue;
+        for (const r of t.r) if (norm(r[cE]) === "new enrollment") {
+          const p = phone10(r[cPh]); if (p && !revByPhone.has(p))
+            revByPhone.set(p, { date: day(r[cD]), course: cell(r, cC), source: cell(r, cS), amount: money(cell(r, cA)) });
+        }
+      }
+      const seenE = new Set();
+      for (const x of auditEnrolls) {
+        const key = x.o + "|" + x.t + "|" + x.p; if (seenE.has(key)) continue; seenE.add(key);
+        enroll[x.o][x.t]++;
+        const rv = revByPhone.get(x.p);
+        enrollRows.push({ date: rv && rv.date ? rv.date : x.d, owner: x.o, type: x.t, name: x.name,
+          course: rv ? rv.course : "", source: rv ? rv.source + " · audit: Course Enrolled" : "Audit sheet: Course Enrolled (not in revenue sheet)",
+          amount: rv ? rv.amount : 0 });
+      }
+    }
     // --- follow ups
     {
       const seen = new Set(), rows = [];
@@ -418,7 +448,7 @@
         const p = phone10(r[cPh]), d = day(r[cD]); if (p && d && (!enrolledOn.has(p) || d < enrolledOn.get(p))) enrolledOn.set(p, d);
       }
     }
-    callLeads.forEach(l => { const e = enrolledOn.get(phone10(l.phone)); l.enrolled = !!(e && e >= l.date); });
+    callLeads.forEach(l => { const e = enrolledOn.get(phone10(l.phone)); l.enrolled = norm(l.stage) === "course enrolled" || !!(e && e >= l.date); });
     callLeads.sort((a, b) => (b.date + a.owner).localeCompare(a.date + b.owner));
     const calling = { types: OTHER_TYPES, leads: callLeads };
 
