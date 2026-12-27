@@ -476,22 +476,23 @@
   /** Present stage of the console's leads (Elite Call Audits, in the period), from the LSQ Stages tab by phone number. */
   function lsqStageLeads(t, auditRows, warnings) {
     const cPh = col(t, "Phone"), cSt = col(t, "Present stage"), cO = col(t, "LSQ owner"), cN = col(t, "Lead name"),
-      cF = col(t, "Fetched at (IST)", "Fetched at");
+      cF = col(t, "Fetched at (IST)", "Fetched at"), cM = col(t, "Modified On (IST)");
     if (cPh < 0 || cSt < 0) { warnings.push("The LSQ Stages tab is missing 'Phone' or 'Present stage'."); return null; }
     const byPh = new Map(); let fetched = "";
     for (const r of t.r) {
       if (!fetched && cF >= 0) fetched = cell(r, cF).trim();
       const p = phone10(cell(r, cPh)); if (!p) continue;
       if (!byPh.has(p)) byPh.set(p, []);
-      byPh.get(p).push({ stage: cell(r, cSt).trim() || "(no stage)", owner: cO >= 0 ? cell(r, cO).trim() : "", name: cN >= 0 ? cell(r, cN).trim() : "" });
+      byPh.get(p).push({ stage: cell(r, cSt).trim() || "(no stage)", owner: cO >= 0 ? cell(r, cO).trim() : "", name: cN >= 0 ? cell(r, cN).trim() : "",
+        modified: cM >= 0 ? cell(r, cM).trim() : "" });
     }
     const seen = new Set(), leads = [];
     for (const x of auditRows) {
-      const key = x.o + "|" + x.k; if (seen.has(key)) continue; seen.add(key);
+      const key = x.o + "|" + x.t + "|" + x.k; if (seen.has(key)) continue; seen.add(key);   // once per source it came in as
       const hits = byPh.get(x.k) || [];
       const h = hits.find(y => norm(y.owner) === norm(x.o)) || hits[0];
       leads.push({ owner: x.o, Owner: x.o, date: x.d, phone: x.k, name: h ? h.name : "", "Lead category": x.t,
-        lsq_owner: h ? h.owner : "", stage: h ? h.stage : "Not found in LSQ" });
+        lsq_owner: h ? h.owner : "", modified: h ? h.modified : "", stage: h ? h.stage : "Not found in LSQ" });
     }
     return { lsq: true, splits: ["Lead category", "Owner"], leads, fetched_at: fetched, lsq_rows: byPh.size };
   }
