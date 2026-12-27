@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elite Console · Today's calls</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --ink:#000000; --muted:#333a48; --line:#d5dae4;
+    --navy:#14213d; --accent:#1648c4; --good:#0d6b35; --mid:#9a5a00; --bad:#b3261e;
+    --pri:#fde9d9; --chat:#e7e1f5; --inc:#dbe9f8; --email:#efe2f1; --oth:#fdf3cf; --tot:#dff0e0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-weight:500}
+  header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  header h1{font-size:19px;margin:0;font-weight:600;letter-spacing:.3px}
+  header h1 span{color:#9fb7ff;font-weight:400}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+  .controls input[type=date]{padding:6px 8px;border-radius:6px;border:1px solid #3a4a72;background:#1e2d52;color:#fff;font:inherit}
+  .seg button,.btn{border:1px solid #3a4a72;background:#1e2d52;color:#dfe6ff;padding:6px 11px;border-radius:6px;font:inherit;cursor:pointer}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover,.seg button:hover{filter:brightness(1.15)}
+  a.btn{text-decoration:none}
+  main{padding:20px 24px 40px;max-width:1700px;margin:0 auto}
+  .status{color:var(--muted);font-size:12.5px;margin:-4px 0 14px;display:flex;gap:14px;flex-wrap:wrap}
+  .alert{background:#fff4f4;border:1px solid #f1c6c6;color:#8a1f1f;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .warn{background:#fffaf0;border:1px solid #f0dcb0;color:#7a5200;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+  .kpi .v{font-size:26px;font-weight:700;margin-top:4px;color:#000}
+  .kpi .s{color:var(--muted);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  .card h2{font-size:15.5px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+  .card h2 small{color:var(--muted);font-weight:400;font-size:12.5px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .scroll{overflow-x:auto}
+  table.fit{table-layout:fixed;font-size:12.5px}
+  table.fit th,table.fit td{padding:5px 4px;white-space:normal;overflow-wrap:anywhere}
+  table.fit th.o,table.fit td.o{width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.fit tr.sub th{font-size:11.5px;font-weight:700;color:#000}
+  #conv th,#conv td{padding:5px 2px} #conv .pct{white-space:nowrap;font-size:12px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:center;white-space:nowrap;color:#000}
+  th{background:#e9edf5;font-weight:700}
+  td.o,th.o{text-align:left}
+  tr.total td{font-weight:700;background:var(--tot)}
+  tbody tr:hover td{background:#f7f9ff}
+  tbody tr.total:hover td{background:var(--tot)}
+  .g-Priority{background:var(--pri)} .g-Chat{background:var(--chat)} .g-Incoming{background:var(--inc)}
+  .g-Email{background:var(--email)} .g-Others{background:var(--oth)} .g-Total{background:var(--tot)}
+  .pct.good{color:var(--good);font-weight:700} .pct.mid{color:var(--mid);font-weight:700} .pct.bad{color:var(--bad);font-weight:700} .pct.na{color:#555}
+  td.click{cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline dotted}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+  .chip{border:1px solid var(--line);background:#fff;color:#000;border-radius:16px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+  .chip b{color:var(--accent)} .chip small{color:#555;margin-left:3px} .chip:hover{background:#eef2ff}
+  .srctabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px} .srctabs button small{opacity:.75;margin-left:2px}
+  .modal{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:5vh 2vw}
+  .modal-box{background:#fff;border-radius:10px;width:100%;max-width:1250px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  .modal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
+  .modal-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  td.copy{cursor:copy;color:var(--accent);font-weight:600} td.copy:hover{text-decoration:underline}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}
+  .toast.on{opacity:1}
+  .bars{display:flex;align-items:flex-end;gap:4px;height:180px;padding:8px 0 0;border-bottom:1px solid var(--line)}
+  .bar{flex:1;min-width:10px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+  .bar .b{width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
+  .bar .n{font-size:11px;color:#000;font-weight:600;margin-bottom:2px}
+  .xl{display:flex;gap:4px}
+  .xl div{flex:1;min-width:10px;text-align:center;font-size:11px;color:#000;font-weight:600}
+  .tabs{display:flex;gap:6px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .filter{margin-left:auto;padding:5px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px}
+  .loading{opacity:.55;pointer-events:none}
+  .muted{color:var(--muted)}
+  .defs{color:var(--muted);font-size:12px;margin-top:8px}
+  .defs b{color:var(--ink);font-weight:600}
+
+  .bar2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .bar2 select,.bar2 input{padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+  .bar2 input{min-width:220px}
+  .card .btn{background:#fff;color:#000;border-color:var(--line)} .card .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .st-answered{color:var(--good);font-weight:700} .st-missed{color:var(--bad);font-weight:600}
+  .hbars .bar .b.ans{background:var(--good)}
+  .legend{font-size:12px;color:var(--muted);display:flex;gap:14px;margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+<script src="assets/config.js"></script>
+<script src="assets/data.js"></script>
+</head>
+<body>
+<header>
+  <h1><a href="index.html" style="color:inherit;text-decoration:none">Elite Console</a> <span>· Today's calls</span></h1>
+  <div class="controls">
+    <select class="filter" id="f-owner-top" style="margin-left:0;background:#1e2d52;color:#fff;border-color:#3a4a72"><option value="">All owners</option></select>
+    <button class="btn primary" id="refresh" title="Read the call log again now">↻ Refresh</button>
+    <button class="btn" id="export">⬇ Export to Excel</button>
+    <a class="btn" href="index.html">◧ Dashboard</a>
+    <a class="btn" href="followups.html">☰ Follow-up leads</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="status" id="status">Loading…</div>
+  <div id="alerts"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>Calls by owner <small id="own-sub"></small></h2>
+    <div class="scroll"><table id="own"></table></div>
+    <div class="defs"><b>Dials</b> — every call in today's call log (Ozonetel). <b>Numbers</b> — different numbers called. <b>Answered / Missed</b> — call status. <b>Connect %</b> — answered ÷ dials.
+      <b>Talk time</b> — total duration of answered calls; <b>Avg talk</b> — talk time ÷ answered calls. <b>Source columns</b> — dials to that source's leads. Click a number to list those leads.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Calls by lead source</h2>
+      <div class="scroll"><table id="src"></table></div>
+      <div class="defs"><b>Source</b> — the lead's category in the console (Priority, Chat, Incoming, Email, SQE, Wati Calling, Course Closure), from the lead sheets of this month and last month, matched by the 10-digit number. "Not in lead sheets" — numbers that aren't an Elite lead in that time.</div>
+    </div>
+    <div class="card">
+      <h2>Hour by hour</h2>
+      <div class="bars hbars" id="bars"></div>
+      <div class="xl" id="xl"></div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Dials</span><span><i style="background:var(--good)"></i>Answered</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Lead-wise calls <small id="count"></small></h2>
+    <div class="bar2">
+      <select id="f-owner"><option value="">All owners</option></select>
+      <select id="f-src"><option value="">All sources</option></select>
+      <select id="f-st"><option value="">All</option><option value="ans">Answered at least once</option><option value="never">Never answered</option><option value="3">Dialled 3+ times</option></select>
+      <input type="search" id="f-q" placeholder="Search number, name, stage…">
+      <span style="margin-left:auto;display:flex;gap:6px">
+        <button class="btn primary" id="copy-ph" title="Copy the numbers in this list, one per line">⧉ Copy numbers</button>
+        <button class="btn" id="copy-all" title="Copy this list; paste it into Excel or Sheets">⧉ Copy table</button>
+      </span>
+    </div>
+    <div class="scroll" style="max-height:640px;overflow:auto"><table id="leads"></table></div>
+    <div class="defs">One row per owner and number. Click a number to copy it. <b>Calls</b> — each call's time, status and duration.</div>
+  </div>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const C = window.ELITE_CONFIG, I = EliteData._internal, $ = id => document.getElementById(id);
+const REFRESH_MIN = C.refreshMinutes || 5;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = n => (n || 0).toLocaleString("en-IN");
+const gc = t => "g-" + String(t).replace(/\W/g, "");
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
+const dur = s => { s = Math.round(s || 0); if (!s) return "0s"; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + "h " : "") + (h || m ? m + "m " : "") + (h ? "" : x + "s"); };
+const pct = (a, b) => b ? (100 * a / b).toFixed(1) + "%" : "—";
+const NOT_LEAD = "Not in lead sheets";
+let CALLS = [], LEADS = [], SRCS = [], listRows = [], updatedAt = "";
+
+async function csv(s, force){
+  const url = `https://docs.google.com/spreadsheets/d/${s.id}/export?format=csv&gid=${s.gid}` + (force ? "&t=" + Date.now() : "");
+  const r = await fetch(url, { cache: force ? "no-store" : "default" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return I.table(I.parseCSV(await r.text()));
+}
+
+async function load(force){
+  $("main").classList.add("loading");
+  $("status").textContent = "Reading today's call log…";
+  const alerts = [];
+  try {
+    const t0 = new Date(), first = new Date(t0.getFullYear(), t0.getMonth() - 1, 1);
+    const [log, dash] = await Promise.all([
+      csv(C.sheets.callLog, force),
+      EliteData.dashboard(iso(first), iso(t0), !!force).catch(e => { alerts.push("Lead sheets could not be read: " + (e.message || e)); return null; }),
+    ]);
+    (dash && dash.errors || []).forEach(e => alerts.push(e));
+    // lead source + LSQ stage by owner|number (latest assignment wins), and by number alone
+    const byKey = new Map(), byPh = new Map();
+    for (const l of (dash && dash.stages ? dash.stages.leads : [])) {
+      const k = l.owner + "|" + l.phone, cur = byKey.get(k);
+      if (!cur || l.date > cur.date) byKey.set(k, l);
+      const c2 = byPh.get(l.phone); if (!c2 || l.date > c2.date) byPh.set(l.phone, l);
+    }
+    const match = I.ownerMatcher(C.owners, C.aliases || {});
+    const col = n => I.col(log, ...n);
+    const cPh = col(["client_number", "Phone"]), cSt = col(["status"]), cDir = col(["direction"]), cDur = col(["call_duration"]),
+      cOw = col(["call_owner"]), cTs = col(["call_starttime_clean"]), cTe = col(["call_endtime_clean"]), cUp = col(["updated_at_ampm"]), cTeam = col(["Team Name"]);
+    updatedAt = "";
+    CALLS = [];
+    for (const r of log.r) {
+      const o = match(r[cOw]); if (!o) continue;
+      if (cTeam >= 0 && r[cTeam] && !/elite/i.test(r[cTeam])) continue;
+      const ph = I.phone10(r[cPh]); if (!ph) continue;
+      if (cUp >= 0 && String(r[cUp]) > updatedAt) updatedAt = String(r[cUp]);
+      const lead = byKey.get(o + "|" + ph) || byPh.get(ph);
+      const start = String(r[cTs] || ""), hm = (start.match(/(\d{1,2}):(\d{2})/) || []);
+      CALLS.push({ owner: o, phone: ph, status: String(r[cSt] || "").toLowerCase(), dir: String(r[cDir] || "").toLowerCase(),
+        dur: Number(r[cDur]) || 0, start, end: String(r[cTe] || ""), hour: hm[1] ? +hm[1] : null, time: hm[0] || "",
+        src: lead ? lead["Lead category"] : NOT_LEAD, stage: lead ? lead.stage : "", name: lead ? lead.name : "" });
+    }
+    CALLS.sort((a, b) => a.start.localeCompare(b.start));
+    const types = (dash && dash.lead_types) || [];
+    SRCS = types.filter(t => CALLS.some(c => c.src === t)).concat(CALLS.some(c => c.src === NOT_LEAD) ? [NOT_LEAD] : []);
+    $("alerts").innerHTML = alerts.map(e => `<div class="warn">${esc(e)}</div>`).join("");
+    render();
+  } catch (e) {
+    $("alerts").innerHTML = `<div class="alert">Could not read today's call log: ${esc(e.message || e)}. Check that the Elite Call Audits sheet is shared as "Anyone with the link → Viewer".</div>`;
+  } finally { $("main").classList.remove("loading"); }
+}
+
+function stats(list){
+  const ans = list.filter(c => c.status === "answered"), talk = ans.reduce((s, c) => s + c.dur, 0);
+  return { dials: list.length, nums: new Set(list.map(c => c.owner + "|" + c.phone)).size, ans: ans.length,
+    missed: list.length - ans.length, talk, avg: ans.length ? talk / ans.length : 0, longest: Math.max(0, ...ans.map(c => c.dur)),
+    first: list.length ? list[0].time : "", last: list.length ? list[list.length - 1].time : "", inbound: list.filter(c => c.dir === "inbound").length };
+}
+const topOwner = () => $("f-owner-top").value;
+const scoped = () => CALLS.filter(c => !topOwner() || c.owner === topOwner());
+
+function render(){
+  const owners = C.owners.filter(o => CALLS.some(c => c.owner === o));
+  for (const id of ["f-owner-top", "f-owner"]) { const s = $(id), k = s.value;
+    s.innerHTML = `<option value="">All owners</option>` + C.owners.map(o => `<option>${esc(o)}</option>`).join(""); s.value = k; }
+  { const s = $("f-src"), k = s.value; s.innerHTML = `<option value="">All sources</option>` + SRCS.map(t => `<option>${esc(t)}</option>`).join(""); s.value = k; }
+  const L = scoped(), T = stats(L);
+  $("status").innerHTML = `<span>Today, <b>${esc((CALLS[0] && CALLS[0].start.slice(0, 10)) || new Date().toLocaleDateString("en-GB"))}</b></span>` +
+    `<span>Call log updated ${esc(updatedAt || "—")}</span><span>${num(CALLS.length)} calls</span><span>Auto-refreshes every ${REFRESH_MIN} min</span>`;
+  $("kpis").innerHTML = [
+    ["Dials", num(T.dials), `${num(T.inbound)} inbound`], ["Numbers dialled", num(T.nums), "different numbers"],
+    ["Answered", num(T.ans), "connect " + pct(T.ans, T.dials)], ["Missed", num(T.missed), ""],
+    ["Talk time", dur(T.talk), "answered calls"], ["Avg talk", dur(T.avg), "per answered call"],
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  // ---- by owner
+  const ck = (n, o, extra) => n ? `<td class="click" data-o="${esc(o)}" ${extra || ""}>${n}</td>` : `<td class="muted">0</td>`;
+  const ownList = topOwner() ? [topOwner()] : owners;
+  const row = (name, list, isTot) => { const s = stats(list), o = isTot ? "" : name;
+    return `<tr class="${isTot ? "total" : ""}"><td class="o">${esc(name)}</td>` + ck(s.dials, o, 'data-f=""') +
+      `<td>${s.nums}</td>` + ck(s.ans, o, 'data-f="ans"') + `<td>${s.missed}</td><td>${pct(s.ans, s.dials)}</td>` +
+      `<td><b>${dur(s.talk)}</b></td><td>${dur(s.avg)}</td><td>${dur(s.longest)}</td><td>${esc(s.first.slice(-5))}</td><td>${esc(s.last.slice(-5))}</td>` +
+      SRCS.map(t => { const n = list.filter(c => c.src === t).length; return n ? `<td class="click ${gc(t)}" data-o="${esc(o)}" data-s="${esc(t)}">${n}</td>` : `<td class="muted">·</td>`; }).join("") + `</tr>`; };
+  $("own-sub").textContent = T.first ? `first call ${T.first.slice(-5)}, last ${T.last.slice(-5)}` : "";
+  $("own").innerHTML = `<thead><tr><th class="o">Owner</th><th>Dials</th><th>Numbers</th><th>Answered</th><th>Missed</th><th>Connect %</th><th>Talk time</th><th>Avg talk</th><th>Longest</th><th>First call</th><th>Last call</th>` +
+    SRCS.map(t => `<th class="${gc(t)}" style="white-space:normal;min-width:70px">${esc(t)}</th>`).join("") + `</tr></thead><tbody>` +
+    (L.length ? ownList.map(o => row(o, L.filter(c => c.owner === o))).join("") + row("Total", L, true)
+      : `<tr><td colspan="${11 + SRCS.length}" class="muted">No calls in today's log yet.</td></tr>`) + "</tbody>";
+
+  // ---- by source
+  $("src").innerHTML = `<thead><tr><th class="o">Source</th><th>Dials</th><th>Leads called</th><th>Answered</th><th>Connect %</th><th>Talk time</th><th>Avg talk</th></tr></thead><tbody>` +
+    SRCS.concat(["Total"]).map(t => { const list = t === "Total" ? L : L.filter(c => c.src === t), s = stats(list), tot = t === "Total";
+      return `<tr class="${tot ? "total" : ""}"><td class="o"><span class="tag ${tot ? "" : gc(t)}">${esc(t)}</span></td>` +
+        (s.dials ? `<td class="click" data-o="" data-s="${tot ? "" : esc(t)}">${s.dials}</td>` : `<td>0</td>`) +
+        `<td>${s.nums}</td><td>${s.ans}</td><td>${pct(s.ans, s.dials)}</td><td>${dur(s.talk)}</td><td>${dur(s.avg)}</td></tr>`; }).join("") + "</tbody>";
+
+  // ---- hour by hour
+  const hrs = L.filter(c => c.hour !== null).map(c => c.hour);
+  const h0 = hrs.length ? Math.min(...hrs) : 9, h1 = hrs.length ? Math.max(...hrs) : 18, H = [];
+  for (let h = h0; h <= h1; h++) { const l = L.filter(c => c.hour === h); H.push({ h, d: l.length, a: l.filter(c => c.status === "answered").length }); }
+  const mx = Math.max(1, ...H.map(x => x.d));
+  $("bars").innerHTML = H.map(x => `<div class="bar" title="${x.h}:00–${x.h + 1}:00 · ${x.d} dials, ${x.a} answered"><div class="n">${x.d || ""}</div>` +
+    `<div style="width:100%;display:flex;gap:2px;align-items:flex-end;height:${(150 * x.d / mx).toFixed(1)}px"><div class="b" style="height:100%;flex:1"></div>` +
+    `<div class="b ans" style="height:${x.d ? (100 * x.a / x.d).toFixed(1) : 0}%;flex:1"></div></div></div>`).join("");
+  $("xl").innerHTML = H.map(x => `<div>${String(x.h).padStart(2, "0")}:00</div>`).join("");
+  drawLeads();
+}
+
+function leadRows(){
+  const m = new Map();
+  for (const c of CALLS) { const k = c.owner + "|" + c.phone;
+    if (!m.has(k)) m.set(k, { owner: c.owner, phone: c.phone, name: c.name, src: c.src, stage: c.stage, calls: [] });
+    m.get(k).calls.push(c); }
+  return [...m.values()].map(x => { const s = stats(x.calls), last = x.calls[x.calls.length - 1];
+    return Object.assign(x, { dials: s.dials, ans: s.ans, missed: s.missed, talk: s.talk, last: last.time, lastSt: last.status }); });
+}
+
+function drawLeads(){
+  const o = $("f-owner").value || topOwner(), sr = $("f-src").value, st = $("f-st").value, q = $("f-q").value.trim().toLowerCase();
+  listRows = leadRows().filter(x => (!o || x.owner === o) && (!sr || x.src === sr) &&
+      (st === "ans" ? x.ans > 0 : st === "never" ? x.ans === 0 : st === "3" ? x.dials >= 3 : true) &&
+      (!q || [x.phone, x.name, x.stage, x.src, x.owner].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => b.last.localeCompare(a.last));
+  $("count").textContent = `${listRows.length} numbers`;
+  $("leads").innerHTML = `<thead><tr><th class="o">Owner</th><th>Number</th><th class="o">Name (LSQ)</th><th>Source</th><th class="o">LSQ stage</th><th>Times dialled</th><th>Answered</th><th>Missed</th><th>Talk time</th><th>Last call</th><th>Last status</th><th class="o">Calls (time · status · duration)</th></tr></thead><tbody>` +
+    (listRows.length ? listRows.map(x => `<tr><td class="o">${esc(x.owner)}</td><td class="copy" data-c="${esc(x.phone)}" title="Click to copy">${esc(x.phone)}</td>` +
+      `<td class="o">${esc(x.name)}</td><td><span class="tag ${gc(x.src)}">${esc(x.src)}</span></td><td class="o">${esc(x.stage)}</td>` +
+      `<td><b>${x.dials}</b></td><td>${x.ans}</td><td>${x.missed}</td><td>${dur(x.talk)}</td><td>${esc(x.last.slice(-5))}</td><td class="st-${esc(x.lastSt)}">${esc(x.lastSt)}</td>` +
+      `<td class="o" style="white-space:normal;font-size:12px">${x.calls.map(c => `${esc(c.time.slice(-5))} <span class="st-${esc(c.status)}">${esc(c.status)}</span>${c.status === "answered" ? " " + dur(c.dur) : ""}${c.dir === "inbound" ? " (in)" : ""}`).join(" · ")}</td></tr>`).join("")
+      : `<tr><td colspan="12" class="muted">No calls match.</td></tr>`) + "</tbody>";
+}
+
+// ---- copy / export
+function toast(m){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
+async function copyText(t, msg){
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(msg);
+}
+const leadOut = x => ({ "Owner": x.owner, "Number": x.phone, "Name (LSQ)": x.name, "Source": x.src, "LSQ stage": x.stage, "Times dialled": x.dials,
+  "Answered": x.ans, "Missed": x.missed, "Talk time (sec)": Math.round(x.talk), "Last call": x.last, "Last status": x.lastSt });
+const callOut = c => ({ "Start": c.start, "End": c.end, "Owner": c.owner, "Number": c.phone, "Name (LSQ)": c.name, "Source": c.src, "LSQ stage": c.stage,
+  "Status": c.status, "Direction": c.dir, "Duration (sec)": c.dur });
+let xlsxLib = null;
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return xlsxLib = xlsxLib || new Promise((ok, bad) => { const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    sc.onload = () => ok(window.XLSX); sc.onerror = () => { xlsxLib = null; bad(new Error("Excel library could not load")); };
+    document.head.appendChild(sc); });
+}
+async function exportXlsx(){
+  const L = scoped(), owners = C.owners.filter(o => L.some(c => c.owner === o));
+  const byOwner = [["Owner", "Dials", "Numbers", "Answered", "Missed", "Connect %", "Talk time (sec)", "Avg talk (sec)", "Longest (sec)", "First call", "Last call", ...SRCS]];
+  for (const o of owners.concat(["Total"])) { const l = o === "Total" ? L : L.filter(c => c.owner === o), s = stats(l);
+    byOwner.push([o, s.dials, s.nums, s.ans, s.missed, s.dials ? +(100 * s.ans / s.dials).toFixed(1) : 0, Math.round(s.talk), Math.round(s.avg), s.longest, s.first, s.last,
+      ...SRCS.map(t => l.filter(c => c.src === t).length)]); }
+  const leads = leadRows().filter(x => !topOwner() || x.owner === topOwner()).map(leadOut);
+  const name = `Elite_calls_${iso(new Date())}${topOwner() ? "_" + topOwner().replace(/\s+/g, "_") : ""}`;
+  try {
+    const X = await loadXlsx(), wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(byOwner), "By owner");
+    X.utils.book_append_sheet(wb, X.utils.json_to_sheet(leads.length ? leads : [{ "No calls": "" }]), "Lead-wise");
+    X.utils.book_append_sheet(wb, X.utils.json_to_sheet(L.length ? L.map(callOut) : [{ "No calls": "" }]), "All calls");
+    X.writeFile(wb, name + ".xlsx");
+  } catch (e) {
+    const k = leads.length ? Object.keys(leads[0]) : [], q = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + [k].concat(leads.map(r => k.map(x => r[x]))).map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = name + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+
+$("refresh").onclick = () => load(true);
+$("export").onclick = exportXlsx;
+$("f-owner-top").onchange = () => { $("f-owner").value = ""; render(); };
+["f-owner", "f-src", "f-st"].forEach(id => $(id).onchange = drawLeads);
+$("f-q").oninput = drawLeads;
+$("leads").onclick = e => { const c = e.target.closest("td.copy"); if (c) copyText(c.dataset.c, "Copied " + c.dataset.c); };
+$("copy-ph").onclick = () => { const ph = [...new Set(listRows.map(x => x.phone))]; copyText(ph.join("\n"), `Copied ${ph.length} numbers`); };
+$("copy-all").onclick = () => { const r = listRows.map(leadOut), k = r.length ? Object.keys(r[0]) : [];
+  copyText([k].concat(r.map(x => k.map(y => x[y]))).map(x => x.join("\t")).join("\n"), `Copied ${r.length} rows — paste into Excel or Sheets`); };
+const openList = (o, s, f) => { $("f-owner").value = o || ""; $("f-src").value = s || ""; $("f-st").value = f || ""; $("f-q").value = ""; drawLeads();
+  $("leads").scrollIntoView({ behavior: "smooth", block: "start" }); };
+$("own").onclick = e => { const c = e.target.closest("td.click"); if (c) openList(c.dataset.o, c.dataset.s, c.dataset.f); };
+$("src").onclick = e => { const c = e.target.closest("td.click"); if (c) openList("", c.dataset.s, ""); };
+
+load();
+setInterval(() => load(), REFRESH_MIN * 60000);
+</script>
+</body>
+</html>
