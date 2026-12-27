@@ -127,7 +127,17 @@
       S.other ? safe(readSheet(S.other, "The Other Leads tab (Wati Calling, Course Closure)", force)) : null,
       S.lsqStages ? safe(readSheet(S.lsqStages, "The LSQ Stages tab", force)) : null,
     ]);
-    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe, lsq, other, lsqStages }, errors };
+    // One-way keys (SHA-256) of the source sheets' emails, to match leads to LeadSquared by email when the number doesn't match.
+    const emailKey = new Map();
+    if (lsqStages && sqe && window.crypto && crypto.subtle) {
+      const cEm = col(sqe, "Email");
+      const ems = cEm < 0 ? [] : [...new Set(sqe.r.map(r => String(r[cEm] ?? "").trim().toLowerCase()).filter(e => e.includes("@")))];
+      await Promise.all(ems.map(async e => {
+        const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e));
+        emailKey.set(e, [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""));
+      }));
+    }
+    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe, lsq, other, lsqStages, emailKey }, errors };
   }
 
   // ------------------------------------------------------------------ owners
@@ -283,7 +293,8 @@
     // --- SQE leads (SQE Community sheet, Unique leads tab): always counted from their own sheet
     if (data.sqe) {
       const t = data.sqe, cO = col(t, "Current Caller", "Owner"), cD = col(t, "Last Assigned At", "Assigned On", "Date"),
-        cN = col(t, "Lead Number", "Phone"), cPh = col(t, "Phone"), cS = col(t, "Contact Stage", "Stage");
+        cN = col(t, "Lead Number", "Phone"), cPh = col(t, "Phone"), cS = col(t, "Contact Stage", "Stage"),
+        cPid = col(t, "ProspectID", "Prospect ID"), cEm = col(t, "Email");
       if (cO < 0 || cD < 0) warnings.push("The SQE leads sheet is missing 'Current Caller' or 'Last Assigned At'.");
       else {
         const rows = [];
@@ -291,7 +302,8 @@
           const d = day(r[cD]); if (!inRange(d, start, end)) continue;
           const o = match(r[cO]); if (!o) continue;
           if (cS >= 0 && norm(r[cS]) === "not with elite") continue;
-          rows.push({ o, d, t: "SQE", k: phone10(cell(r, cPh)) || cell(r, cN).trim() || Math.random() });
+          rows.push({ o, d, t: "SQE", k: phone10(cell(r, cPh)) || cell(r, cN).trim() || Math.random(),
+            pid: cPid >= 0 ? cell(r, cPid).trim() : "", em: cEm >= 0 ? cell(r, cEm).trim().toLowerCase() : "" });
         }
         take(rows);
       }
@@ -455,7 +467,7 @@
     callLeads.sort((a, b) => (b.date + a.owner).localeCompare(a.date + b.owner));
     const calling = { types: OTHER_TYPES, leads: callLeads };
 
-    const stages = data.lsqStages ? lsqStageLeads(data.lsqStages, auditRows.concat(takenRows), warnings) : stageLeads(data.lsq, start, end, match, warnings);
+    const stages = data.lsqStages ? lsqStageLeads(data.lsqStages, auditRows.concat(takenRows), warnings, data.emailKey) : stageLeads(data.lsq, start, end, match, warnings);
     return {
       stages, calling,
       start, end, owners, lead_types: LEAD_TYPES,
@@ -473,28 +485,33 @@
   // Leads from the "LSQ Assigned" tab (LeadSquared, by Assigned On), Elite owners only, one row per lead.
   const STAGE_SPLITS = ["Lead category", "Report Type", "Campaign", "Funnel", "Enquired course"];
 
-  /** Present stage of the console's leads (Elite Call Audits, in the period), from the LSQ Stages tab by phone number. */
-  function lsqStageLeads(t, auditRows, warnings) {
+  /** Present stage of the console's leads (Elite Call Audits etc., in the period), from the LSQ Stages tab.
+   *  Matched by Prospect ID (when the source sheet has it), else the 10-digit phone number (country code dropped),
+   *  else the email (compared as one-way SHA-256 keys, so no email is stored in the sheet). */
+  function lsqStageLeads(t, auditRows, warnings, emailKey) {
     const cPh = col(t, "Phone"), cSt = col(t, "Present stage"), cO = col(t, "LSQ owner"), cN = col(t, "Lead name"),
-      cF = col(t, "Fetched at (IST)", "Fetched at"), cM = col(t, "Modified On (IST)");
+      cF = col(t, "Fetched at (IST)", "Fetched at"), cM = col(t, "Modified On (IST)"), cPid = col(t, "Prospect ID"), cEk = col(t, "Email key");
     if (cPh < 0 || cSt < 0) { warnings.push("The LSQ Stages tab is missing 'Phone' or 'Present stage'."); return null; }
-    const byPh = new Map(); let fetched = "";
+    const byPh = new Map(), byPid = new Map(), byEk = new Map(); let fetched = "", rowsN = 0;
+    const add = (m, k, v) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
     for (const r of t.r) {
       if (!fetched && cF >= 0) fetched = cell(r, cF).trim();
-      const p = phone10(cell(r, cPh)); if (!p) continue;
-      if (!byPh.has(p)) byPh.set(p, []);
-      byPh.get(p).push({ stage: cell(r, cSt).trim() || "(no stage)", owner: cO >= 0 ? cell(r, cO).trim() : "", name: cN >= 0 ? cell(r, cN).trim() : "",
-        modified: cM >= 0 ? cell(r, cM).trim() : "" });
+      const v = { stage: cell(r, cSt).trim() || "(no stage)", owner: cO >= 0 ? cell(r, cO).trim() : "", name: cN >= 0 ? cell(r, cN).trim() : "",
+        modified: cM >= 0 ? cell(r, cM).trim() : "" };
+      const p = phone10(cell(r, cPh)), pid = cPid >= 0 ? cell(r, cPid).trim() : "", ek = cEk >= 0 ? cell(r, cEk).trim() : "";
+      if (p || pid) rowsN++;
+      add(byPh, p, v); add(byPid, pid, v); add(byEk, ek, v);
     }
     const seen = new Set(), leads = [];
     for (const x of auditRows) {
       const key = x.o + "|" + x.t + "|" + x.k; if (seen.has(key)) continue; seen.add(key);   // once per source it came in as
-      const hits = byPh.get(x.k) || [];
+      const ek = x.em && emailKey ? emailKey.get(x.em) : "";
+      const hits = (x.pid && byPid.get(x.pid)) || byPh.get(x.k) || (ek && byEk.get(ek)) || [];
       const h = hits.find(y => norm(y.owner) === norm(x.o)) || hits[0];
       leads.push({ owner: x.o, Owner: x.o, date: x.d, phone: x.k, name: h ? h.name : "", "Lead category": x.t,
         lsq_owner: h ? h.owner : "", modified: h ? h.modified : "", stage: h ? h.stage : "Not found in LSQ" });
     }
-    return { lsq: true, splits: ["Lead category", "Owner"], leads, fetched_at: fetched, lsq_rows: byPh.size };
+    return { lsq: true, splits: ["Lead category", "Owner"], leads, fetched_at: fetched, lsq_rows: rowsN };
   }
 
   function stageLeads(t, start, end, match, warnings) {
