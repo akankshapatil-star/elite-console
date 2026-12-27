@@ -116,26 +116,6 @@
   </div>
 
   <div class="card">
-    <h2>Wati &amp; Course Closure calling <small id="cl-range"></small>
-      <span class="tabs" id="cltabs"></span>
-    </h2>
-    <div class="scroll"><table id="cl" class="fit"></table></div>
-    <div id="cl-list-wrap" style="display:none;margin-top:14px">
-      <h2 style="font-size:14px;margin:0 0 8px">Leads <small id="cl-list-title"></small>
-        <select class="filter" id="cl-owner"><option value="">All owners</option></select>
-        <select class="filter" id="cl-show" style="margin-left:0">
-          <option value="not">Not called today</option><option value="called">Called today</option>
-          <option value="never">Never dialled in LSQ</option><option value="enr">Enrolled</option><option value="">All</option>
-        </select>
-      </h2>
-      <div class="scroll" style="max-height:420px;overflow:auto"><table id="cl-list"></table></div>
-    </div>
-    <div class="defs"><b>Leads</b> — Wati Calling and Course Closure leads with an Elite present owner, by their list date in the period ("Not With Elite" left out).
-      <b>Called today / Dials today</b> — outbound calls to the number in today's Current Day Call Log. <b>LSQ dials</b> — LeadSquared's phone call counter (MTD Data, refreshed every 2 hours); <b>Never dialled</b> = counter 0.
-      <b>Stage</b> — present stage in LeadSquared. Click a number to list those leads.</div>
-  </div>
-
-  <div class="card">
     <h2>Present stage of leads (LeadSquared) <small id="stg-range"></small>
       <select class="filter" id="stg-owner"><option value="">All owners</option></select>
       <button class="btn primary" id="lsqfetch" title="Get the present stages from LeadSquared now">⟳ Fetch LSQ stages</button>
@@ -294,13 +274,6 @@ function render(){
       `<td>${tot?"":`<div style="height:9px;border-radius:4px;background:var(--accent);width:${(100*r.revenue/max).toFixed(1)}%"></div>`}</td></tr>`; }).join("") + "</tbody>";
 
   drawDays();
-
-  // ---- Wati / Course Closure calling
-  $("cl-range").textContent = range;
-  const co = $("cl-owner"), keepC = co.value;
-  co.innerHTML = `<option value="">All owners</option>` + d.owners.map(o => `<option>${esc(o)}</option>`).join("");
-  co.value = keepC;
-  drawCalling();
 
   // ---- present stage by source
   $("stg-range").textContent = range;
@@ -500,11 +473,6 @@ $("stg-copy-all").onclick = () => { const rows = stgListRows.map(leadOut), k = r
 $("stg-list-export").onclick = () => saveWorkbook(`Elite_LSQ_leads_${(stgSrc || "All").replace(/\s+/g, "_")}_${DATA.start}_to_${DATA.end}`, [["Leads", stgListRows.map(leadOut)]]);
 $("stg-export").onclick = exportStages;
 $("lsqfetch").onclick = fetchLsq;
-$("cltabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; clType = b.dataset.t; drawCalling(); };
-$("cl").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
-  $("cl-owner").value = c.dataset.o; $("cl-show").value = c.dataset.s; $("cl-list-wrap").style.display = ""; drawCallList();
-  $("cl-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"}); };
-$("cl-owner").onchange = drawCallList; $("cl-show").onchange = drawCallList;
 $("conv").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
   $("enr-owner").value = c.dataset.o; $("enr-type").value = c.dataset.t; drawEnrollments();
   $("enr").scrollIntoView({behavior:"smooth", block:"start"}); };
