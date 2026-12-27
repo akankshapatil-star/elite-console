@@ -125,13 +125,19 @@
   </div>
 
   <div class="card">
-    <h2>Present stage by source <small id="stg-range"></small>
+    <h2>Present stage of leads (LeadSquared) <small id="stg-range"></small>
       <span class="tabs" id="stgtabs"></span>
       <select class="filter" id="stg-owner"><option value="">All owners</option></select>
+      <button class="btn primary" id="lsqfetch" title="Get the present stages from LeadSquared now">⟳ Fetch from LSQ</button>
+      <small id="lsq-at"></small>
     </h2>
     <div class="scroll"><table id="stg"></table></div>
-    <div class="defs"><b>Leads</b> — LeadSquared leads assigned to an Elite owner in the period (by <i>Assigned On</i>), each lead once, from the <i>Elite LSQ Assigned Leads</i> sheet, which refreshes from LeadSquared every 30 minutes.
-      <b>Stage</b> — the lead's present stage in LeadSquared. <b>Lead category</b> comes from the Elite Call Audits Leads tab ("Not in Leads tab" if the number isn't there); Report Type, Campaign, Funnel and Enquired course come from LeadSquared.</div>
+    <div id="stg-list-wrap" style="display:none;margin-top:10px">
+      <h2 style="font-size:14px"><span id="stg-list-title"></span> <button class="btn" id="stg-list-close">✕ Close</button></h2>
+      <div class="scroll" style="max-height:420px"><table id="stg-list"></table></div>
+    </div>
+    <div class="defs"><b>Leads</b> — the console's leads for the period (Elite Call Audits), each lead once per owner. <b>Stage</b> — the lead's present stage in LeadSquared, matched by phone number ("Not found in LSQ" if the number isn't among the owners' LeadSquared leads).
+      <b>Fetch from LSQ</b> pulls the stages from LeadSquared now (it also runs by itself every 30 minutes). Click a number to list those leads.</div>
   </div>
 
   <div class="grid2">
@@ -298,20 +304,51 @@ function drawDays(){
 
 function drawStages(){
   const S = DATA.stages;
+  $("lsq-at").textContent = S && S.fetched_at ? "LSQ fetched " + S.fetched_at : "";
   if (!S) {
     $("stgtabs").innerHTML = "";
-    $("stg").innerHTML = `<tbody><tr><td class="muted">The Elite LSQ Assigned Leads sheet could not be read. Check that it is shared as "Anyone with the link → Viewer" and that its LeadSquared sync has run (Sync Log tab).</td></tr></tbody>`;
+    $("stg").innerHTML = `<tbody><tr><td class="muted">The LSQ Stages tab could not be read. Check that the Elite LSQ Assigned Leads sheet is shared as "Anyone with the link → Viewer".</td></tr></tbody>`;
+    return;
+  }
+  if (S.lsq && !S.lsq_rows) {
+    $("stgtabs").innerHTML = "";
+    $("stg").innerHTML = `<tbody><tr><td class="muted">No stages fetched from LeadSquared yet. Press <b>Fetch from LSQ</b>.</td></tr></tbody>`;
     return;
   }
   $("stgtabs").innerHTML = S.splits.map(s => `<button data-s="${esc(s)}" class="${s===stgSplit?"on":""}">${esc(s)}</button>`).join("");
   const p = EliteData.stagePivot(S, stgSplit, $("stg-owner").value);
   if (!p.rows.length) { $("stg").innerHTML = `<tbody><tr><td class="muted">No leads assigned in this period.</td></tr></tbody>`; return; }
-  const cellN = (n, tot) => n ? `<td${tot?' class="g-Total"':""}>${n}</td>` : `<td class="muted">·</td>`;
+  const ck = (n, s, g, b) => n ? `<td class="click" data-s="${esc(s)}" data-g="${esc(g)}">${b ? "<b>" + n + "</b>" : n}</td>` : `<td class="muted">·</td>`;
   $("stg").innerHTML = `<thead><tr><th class="o">${esc(p.split)}</th><th class="g-Total">Total</th>` +
     p.stages.map(g => `<th style="white-space:normal;min-width:84px">${esc(g)}</th>`).join("") + `</tr></thead><tbody>` +
-    p.rows.concat([p.total]).map(r => { const tot = r.source === "Total";
-      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.source)}</td><td class="g-Total"><b>${r.total}</b></td>` +
-        p.stages.map(g => tot ? `<td>${r.by[g]}</td>` : cellN(r.by[g])).join("") + `</tr>`; }).join("") + "</tbody>";
+    p.rows.concat([p.total]).map(r => { const tot = r.source === "Total", s = tot ? "" : r.source;
+      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.source)}</td>` + ck(r.total, s, "", true).replace("<td ", '<td class="g-Total" ').replace('class="g-Total" class="click"', 'class="g-Total click"') +
+        p.stages.map(g => ck(r.by[g], s, g)).join("") + `</tr>`; }).join("") + "</tbody>";
+}
+
+function drawStageList(s, g){
+  const S = DATA.stages, o = $("stg-owner").value;
+  const rows = (S ? S.leads : []).filter(l => (!o || l.owner === o) && (!s || (l[stgSplit] || "(blank)") === s) && (!g || l.stage === g))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.owner.localeCompare(b.owner));
+  $("stg-list-title").textContent = `${rows.length} leads` + [o, s, g].filter(Boolean).map(x => " · " + x).join("");
+  $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Lead category</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th class="o">LSQ owner</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(l => `<tr><td>${fmtD(l.date)}</td><td class="o">${esc(l.owner)}</td><td><span class="tag ${gc(l["Lead category"])}">${esc(l["Lead category"])}</span></td>` +
+      `<td class="o">${esc(l.name)}</td><td>${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">No leads.</td></tr>`) + "</tbody>";
+  $("stg-list-wrap").style.display = "";
+}
+
+async function fetchLsq(){
+  const b = $("lsqfetch"), url = ELITE_CONFIG.lsqSyncUrl;
+  if (!url) { alert("The LeadSquared fetch isn't connected yet (lsqSyncUrl in assets/config.js)."); return; }
+  b.disabled = true; b.textContent = "Fetching from LSQ…";
+  try {
+    const r = await fetch(url + (url.includes("?") ? "&" : "?") + "action=sync");
+    const j = await r.json();
+    if (!j.ok) alert("LeadSquared fetch failed: " + (j.error || "unknown error"));
+  } catch (e) { alert("Could not reach the LeadSquared fetch: " + (e.message || e)); }
+  b.disabled = false; b.textContent = "⟳ Fetch from LSQ";
+  await load(true);
 }
 
 function drawCalling(){
@@ -360,7 +397,11 @@ $("daytabs").onclick = e => { const b = e.target.closest("button"); if (!b) retu
   document.querySelectorAll("#daytabs button").forEach(x => x.classList.toggle("on", x === b)); drawDays(); };
 $("enr-owner").onchange = drawEnrollments; $("enr-type").onchange = drawEnrollments;
 $("stgtabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; stgSplit = b.dataset.s; drawStages(); };
-$("stg-owner").onchange = drawStages;
+$("stg-owner").onchange = () => { drawStages(); $("stg-list-wrap").style.display = "none"; };
+$("stg").onclick = e => { const c = e.target.closest("td.click"); if (!c) return; drawStageList(c.dataset.s, c.dataset.g);
+  $("stg-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"}); };
+$("stg-list-close").onclick = () => { $("stg-list-wrap").style.display = "none"; };
+$("lsqfetch").onclick = fetchLsq;
 $("cltabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; clType = b.dataset.t; drawCalling(); };
 $("cl").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
   $("cl-owner").value = c.dataset.o; $("cl-show").value = c.dataset.s; $("cl-list-wrap").style.display = ""; drawCallList();
