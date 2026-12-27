@@ -55,6 +55,9 @@ window.ELITE_CONFIG = {
     // (combines its Wati Leads and Course Closure Leads tabs; Owner = present owner from MTD Data).
     // NEXT MONTH: point this at the new month's Console Other Leads tab.
     other: { id: "1Ww1jflJhfwKHjP6PCXA4JEINuDNZFCqLFhhPOawnqkU", gid: "990001" },
+    // Today's calls page — Elite Call Audits sheet, "Current Day Call Log" tab (Ozonetel, today's calls).
+    // NEXT MONTH: point this at the new month's Current Day Call Log tab.
+    callLog: { id: "1Ww1jflJhfwKHjP6PCXA4JEINuDNZFCqLFhhPOawnqkU", gid: "697385701" },
 
     // Original lead sheets — give the category for audit tabs without one (November),
     // and the leads for any day no audit tab covers yet.
