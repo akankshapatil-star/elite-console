@@ -145,7 +145,7 @@
     </div>
     <div class="defs"><b>Tabs</b> — one per lead source; a lead that came in under two sources is in both tabs, and once in "All sources".
       <b>Stage</b> — the lead's present stage in LeadSquared, matched by phone number ("Not found in LSQ" if the number isn't among the owners' LeadSquared leads).
-      <b>Fetch LSQ stages</b> pulls the stages from LeadSquared now (it also runs by itself every 30 minutes). Click a stage or a number to list those leads.
+      <b>Fetch LSQ stages</b> loads the latest stages from LeadSquared (they refresh from LeadSquared every 10 minutes; the time of the last fetch is shown next to the button). Click a stage or a number to list those leads.
       <b>Export to Excel</b> — a Summary sheet (leads per stage for every source) and one sheet of leads per source, for the period and owner shown.</div>
   </div>
 
@@ -409,13 +409,13 @@ function exportStages(){
 
 async function fetchLsq(){
   const b = $("lsqfetch"), url = ELITE_CONFIG.lsqSyncUrl;
-  if (!url) { alert("The LeadSquared fetch isn't connected yet (lsqSyncUrl in assets/config.js)."); return; }
   b.disabled = true; b.textContent = "Fetching from LSQ…";
-  try {
+  if (url) try {                                  // run a LeadSquared sync now, if the sheet's script is published as a web app
     const r = await fetch(url + (url.includes("?") ? "&" : "?") + "action=sync");
     const j = await r.json();
     if (!j.ok) alert("LeadSquared fetch failed: " + (j.error || "unknown error"));
   } catch (e) { alert("Could not reach the LeadSquared fetch: " + (e.message || e)); }
+  // otherwise: load the latest stages (the sheet pulls them from LeadSquared every 10 minutes)
   b.disabled = false; b.textContent = "⟳ Fetch LSQ stages";
   await load(true);
 }
