@@ -114,7 +114,7 @@
     const safe = (p) => p.catch(e => { errors.push(e.message || String(e)); return null; });
     const many = (list, label) => Promise.all((list || []).map((s, i) =>
       safe(readSheet(s, list.length > 1 ? `${label} (link ${i + 1})` : label, force))));
-    const [revenue, audit, fup, fupToday, hp, cer, incoming, sqe, lsq, other] = await Promise.all([
+    const [revenue, audit, fup, fupToday, hp, cer, incoming, sqe, lsq, other, lsqStages] = await Promise.all([
       many(S.revenue, "The revenue sheet"),
       many(S.audit, "The Elite Call Audits sheet"),
       S.fup ? safe(readFupLog(S.fup, start, force)) : null,
@@ -125,8 +125,9 @@
       S.sqe ? safe(readSheet(S.sqe, "The SQE leads sheet", force)) : null,
       S.lsq ? safe(readSheet(S.lsq, "The Elite LSQ Assigned Leads sheet", force)) : null,
       S.other ? safe(readSheet(S.other, "The Other Leads tab (Wati Calling, Course Closure)", force)) : null,
+      S.lsqStages ? safe(readSheet(S.lsqStages, "The LSQ Stages tab", force)) : null,
     ]);
-    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe, lsq, other }, errors };
+    return { data: { revenue: revenue.filter(Boolean), audit: audit.filter(Boolean), fup, fupToday, hp, cer, incoming, sqe, lsq, other, lsqStages }, errors };
   }
 
   // ------------------------------------------------------------------ owners
@@ -233,7 +234,9 @@
     }
 
     // --- days no audit tab covers yet: count from the original lead sheets
+    const takenRows = [];                         // every lead counted below, for the LSQ stage table
     const take = (rows) => {
+      takenRows.push(...rows);
       const seen = new Set();
       rows.sort((a, b) => a.d.localeCompare(b.d));
       for (const x of rows) {
@@ -452,7 +455,7 @@
     callLeads.sort((a, b) => (b.date + a.owner).localeCompare(a.date + b.owner));
     const calling = { types: OTHER_TYPES, leads: callLeads };
 
-    const stages = stageLeads(data.lsq, start, end, match, warnings);
+    const stages = data.lsqStages ? lsqStageLeads(data.lsqStages, auditRows.concat(takenRows), warnings) : stageLeads(data.lsq, start, end, match, warnings);
     return {
       stages, calling,
       start, end, owners, lead_types: LEAD_TYPES,
@@ -469,6 +472,29 @@
   // ------------------------------------------------------------------ present stage by source
   // Leads from the "LSQ Assigned" tab (LeadSquared, by Assigned On), Elite owners only, one row per lead.
   const STAGE_SPLITS = ["Lead category", "Report Type", "Campaign", "Funnel", "Enquired course"];
+
+  /** Present stage of the console's leads (Elite Call Audits, in the period), from the LSQ Stages tab by phone number. */
+  function lsqStageLeads(t, auditRows, warnings) {
+    const cPh = col(t, "Phone"), cSt = col(t, "Present stage"), cO = col(t, "LSQ owner"), cN = col(t, "Lead name"),
+      cF = col(t, "Fetched at (IST)", "Fetched at");
+    if (cPh < 0 || cSt < 0) { warnings.push("The LSQ Stages tab is missing 'Phone' or 'Present stage'."); return null; }
+    const byPh = new Map(); let fetched = "";
+    for (const r of t.r) {
+      if (!fetched && cF >= 0) fetched = cell(r, cF).trim();
+      const p = phone10(cell(r, cPh)); if (!p) continue;
+      if (!byPh.has(p)) byPh.set(p, []);
+      byPh.get(p).push({ stage: cell(r, cSt).trim() || "(no stage)", owner: cO >= 0 ? cell(r, cO).trim() : "", name: cN >= 0 ? cell(r, cN).trim() : "" });
+    }
+    const seen = new Set(), leads = [];
+    for (const x of auditRows) {
+      const key = x.o + "|" + x.k; if (seen.has(key)) continue; seen.add(key);
+      const hits = byPh.get(x.k) || [];
+      const h = hits.find(y => norm(y.owner) === norm(x.o)) || hits[0];
+      leads.push({ owner: x.o, Owner: x.o, date: x.d, phone: x.k, name: h ? h.name : "", "Lead category": x.t,
+        lsq_owner: h ? h.owner : "", stage: h ? h.stage : "Not found in LSQ" });
+    }
+    return { lsq: true, splits: ["Lead category", "Owner"], leads, fetched_at: fetched, lsq_rows: byPh.size };
+  }
 
   function stageLeads(t, start, end, match, warnings) {
     if (!t) return null;

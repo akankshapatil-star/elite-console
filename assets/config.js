@@ -23,6 +23,9 @@ window.ELITE_CONFIG = {
 
   refreshMinutes: 5,
 
+  // "Fetch from LSQ" button: the web app URL of the Elite LSQ Assigned Leads sheet's script (Deploy → Web app).
+  lsqSyncUrl: "",
+
   sheets: {
     // Combined Revenue Sheet (2026-27): Curr Month + Prev Month tabs.
     revenue: [
@@ -45,6 +48,9 @@ window.ELITE_CONFIG = {
     // Present stage by source — "Elite LSQ Assigned Leads" sheet, LSQ Assigned tab.
     // Filled from LeadSquared (leads by Assigned On) by the sheet's Apps Script every 30 minutes.
     lsq: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "0" },
+    // Present stage of each lead — same sheet, "LSQ Stages" tab, filled from LeadSquared by the sheet's
+    // script (menu Elite LSQ). The console matches it to its leads by phone number.
+    lsqStages: { id: "1E4uq-NuB2Xeqx_7PV6zv-Sc2ew_uEshDpsZSi48H5vg", gid: "105" },
     // Wati Calling + Course Closure leads — Elite Call Audits sheet, "Console Other Leads" tab
     // (combines its Wati Leads and Course Closure Leads tabs; Owner = present owner from MTD Data).
     // NEXT MONTH: point this at the new month's Console Other Leads tab.
