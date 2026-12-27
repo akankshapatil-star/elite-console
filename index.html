@@ -57,6 +57,13 @@
   .chip{border:1px solid var(--line);background:#fff;color:#000;border-radius:16px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
   .chip b{color:var(--accent)} .chip small{color:#555;margin-left:3px} .chip:hover{background:#eef2ff}
   .srctabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px} .srctabs button small{opacity:.75;margin-left:2px}
+  .modal{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:5vh 2vw}
+  .modal-box{background:#fff;border-radius:10px;width:100%;max-width:1250px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  .modal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
+  .modal-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  td.copy{cursor:copy;color:var(--accent);font-weight:600} td.copy:hover{text-decoration:underline}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}
+  .toast.on{opacity:1}
   .bars{display:flex;align-items:flex-end;gap:4px;height:180px;padding:8px 0 0;border-bottom:1px solid var(--line)}
   .bar{flex:1;min-width:10px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
   .bar .b{width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
@@ -138,14 +145,22 @@
     <div class="tabs srctabs" id="stgtabs"></div>
     <div class="chips" id="stg-chips"></div>
     <div class="scroll"><table id="stg"></table></div>
-    <div id="stg-list-wrap" style="display:none;margin-top:10px">
-      <h2 style="font-size:14px"><span id="stg-list-title"></span>
-        <button class="btn" id="stg-list-export">⬇ Export these</button> <button class="btn" id="stg-list-close">✕ Close</button></h2>
-      <div class="scroll" style="max-height:420px"><table id="stg-list"></table></div>
+    <div id="stg-list-wrap" class="modal" style="display:none">
+      <div class="modal-box">
+        <div class="modal-head"><b id="stg-list-title"></b>
+          <span class="modal-btns">
+            <button class="btn primary" id="stg-copy-ph" title="Copy every phone number in this list, one per line">⧉ Copy numbers</button>
+            <button class="btn" id="stg-copy-all" title="Copy the whole list; paste it straight into Excel or Sheets">⧉ Copy table</button>
+            <button class="btn" id="stg-list-export">⬇ Export these</button>
+            <button class="btn" id="stg-list-close">✕ Close</button></span></div>
+        <div class="muted" style="font-size:12px;margin:2px 0 8px">Click a phone number to copy it.</div>
+        <div class="scroll" style="max-height:68vh"><table id="stg-list"></table></div>
+      </div>
     </div>
+    <div id="toast" class="toast"></div>
     <div class="defs"><b>Tabs</b> — one per lead source; a lead that came in under two sources is in both tabs, and once in "All sources".
       <b>Stage</b> — the lead's present stage in LeadSquared, matched by phone number ("Not found in LSQ" if the number isn't among the owners' LeadSquared leads).
-      <b>Fetch LSQ stages</b> loads the latest stages from LeadSquared (they refresh from LeadSquared every 10 minutes; the time of the last fetch is shown next to the button). Click a stage or a number to list those leads.
+      <b>Fetch LSQ stages</b> loads the latest stages from LeadSquared (they refresh from LeadSquared every 10 minutes; the time of the last fetch is shown next to the button). Click a stage or a number to open those leads, copy their numbers, or export them.
       <b>Export to Excel</b> — a Summary sheet (leads per stage for every source) and one sheet of leads per source, for the period and owner shown.</div>
   </div>
 
@@ -357,10 +372,15 @@ function drawStageList(owner, g){
   $("stg-list-title").textContent = `${rows.length} leads · ${stgSrc || "All sources"}` + [owner || $("stg-owner").value, g].filter(Boolean).map(x => " · " + x).join("");
   $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Source</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th class="o">LSQ owner</th><th>LSQ last modified</th></tr></thead><tbody>` +
     (rows.length ? rows.map(l => `<tr><td>${fmtD(l.date)}</td><td class="o">${esc(l.owner)}</td><td><span class="tag ${gc(l["Lead category"])}">${esc(l["Lead category"])}</span></td>` +
-      `<td class="o">${esc(l.name)}</td><td>${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td><td>${esc(l.modified || "")}</td></tr>`).join("")
+      `<td class="o">${esc(l.name)}</td><td class="copy" data-c="${esc(l.phone)}" title="Click to copy">${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td><td>${esc(l.modified || "")}</td></tr>`).join("")
       : `<tr><td colspan="8" class="muted">No leads.</td></tr>`) + "</tbody>";
   $("stg-list-wrap").style.display = "";
-  $("stg-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+function toast(m){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
+async function copyText(t, msg){
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(msg);
 }
 
 // ---- Excel export (SheetJS, loaded only when someone exports)
@@ -470,6 +490,13 @@ $("stg-owner").onchange = () => { drawStages(); $("stg-list-wrap").style.display
 $("stg").onclick = e => { const c = e.target.closest("td.click"); if (!c) return; drawStageList(c.dataset.o, c.dataset.g); };
 $("stg-chips").onclick = e => { const c = e.target.closest("button.chip"); if (!c) return; drawStageList("", c.dataset.g); };
 $("stg-list-close").onclick = () => { $("stg-list-wrap").style.display = "none"; };
+$("stg-list-wrap").onclick = e => { if (e.target.id === "stg-list-wrap") $("stg-list-wrap").style.display = "none"; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("stg-list-wrap").style.display = "none"; });
+$("stg-list").onclick = e => { const c = e.target.closest("td.copy"); if (c) copyText(c.dataset.c, "Copied " + c.dataset.c); };
+$("stg-copy-ph").onclick = () => { const ph = [...new Set(stgListRows.map(l => l.phone).filter(Boolean))];
+  copyText(ph.join("\n"), `Copied ${ph.length} phone numbers`); };
+$("stg-copy-all").onclick = () => { const rows = stgListRows.map(leadOut), k = rows.length ? Object.keys(rows[0]) : [];
+  copyText([k].concat(rows.map(r => k.map(x => r[x]))).map(r => r.join("\t")).join("\n"), `Copied ${rows.length} leads — paste into Excel or Sheets`); };
 $("stg-list-export").onclick = () => saveWorkbook(`Elite_LSQ_leads_${(stgSrc || "All").replace(/\s+/g, "_")}_${DATA.start}_to_${DATA.end}`, [["Leads", stgListRows.map(leadOut)]]);
 $("stg-export").onclick = exportStages;
 $("lsqfetch").onclick = fetchLsq;
