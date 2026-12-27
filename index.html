@@ -53,6 +53,10 @@
   .g-Email{background:var(--email)} .g-Others{background:var(--oth)} .g-Total{background:var(--tot)}
   .pct.good{color:var(--good);font-weight:700} .pct.mid{color:var(--mid);font-weight:700} .pct.bad{color:var(--bad);font-weight:700} .pct.na{color:#555}
   td.click{cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline dotted}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+  .chip{border:1px solid var(--line);background:#fff;color:#000;border-radius:16px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+  .chip b{color:var(--accent)} .chip small{color:#555;margin-left:3px} .chip:hover{background:#eef2ff}
+  .srctabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px} .srctabs button small{opacity:.75;margin-left:2px}
   .bars{display:flex;align-items:flex-end;gap:4px;height:180px;padding:8px 0 0;border-bottom:1px solid var(--line)}
   .bar{flex:1;min-width:10px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
   .bar .b{width:100%;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
@@ -126,18 +130,23 @@
 
   <div class="card">
     <h2>Present stage of leads (LeadSquared) <small id="stg-range"></small>
-      <span class="tabs" id="stgtabs"></span>
       <select class="filter" id="stg-owner"><option value="">All owners</option></select>
-      <button class="btn primary" id="lsqfetch" title="Get the present stages from LeadSquared now">⟳ Fetch from LSQ</button>
+      <button class="btn primary" id="lsqfetch" title="Get the present stages from LeadSquared now">⟳ Fetch LSQ stages</button>
+      <button class="btn" id="stg-export" title="Excel file: a summary sheet plus one sheet of leads per source">⬇ Export to Excel</button>
       <small id="lsq-at"></small>
     </h2>
+    <div class="tabs srctabs" id="stgtabs"></div>
+    <div class="chips" id="stg-chips"></div>
     <div class="scroll"><table id="stg"></table></div>
     <div id="stg-list-wrap" style="display:none;margin-top:10px">
-      <h2 style="font-size:14px"><span id="stg-list-title"></span> <button class="btn" id="stg-list-close">✕ Close</button></h2>
+      <h2 style="font-size:14px"><span id="stg-list-title"></span>
+        <button class="btn" id="stg-list-export">⬇ Export these</button> <button class="btn" id="stg-list-close">✕ Close</button></h2>
       <div class="scroll" style="max-height:420px"><table id="stg-list"></table></div>
     </div>
-    <div class="defs"><b>Leads</b> — the console's leads for the period (Elite Call Audits), each lead once per owner. <b>Stage</b> — the lead's present stage in LeadSquared, matched by phone number ("Not found in LSQ" if the number isn't among the owners' LeadSquared leads).
-      <b>Fetch from LSQ</b> pulls the stages from LeadSquared now (it also runs by itself every 30 minutes). Click a number to list those leads.</div>
+    <div class="defs"><b>Tabs</b> — one per lead source; a lead that came in under two sources is in both tabs, and once in "All sources".
+      <b>Stage</b> — the lead's present stage in LeadSquared, matched by phone number ("Not found in LSQ" if the number isn't among the owners' LeadSquared leads).
+      <b>Fetch LSQ stages</b> pulls the stages from LeadSquared now (it also runs by itself every 30 minutes). Click a stage or a number to list those leads.
+      <b>Export to Excel</b> — a Summary sheet (leads per stage for every source) and one sheet of leads per source, for the period and owner shown.</div>
   </div>
 
   <div class="grid2">
@@ -178,7 +187,7 @@
 <script>
 const REFRESH_MIN = (window.ELITE_CONFIG && ELITE_CONFIG.refreshMinutes) || 5;
 const $ = id => document.getElementById(id);
-let DATA = null, dayKey = "revenue", preset = "mtd", stgSplit = "Lead category", clType = "";
+let DATA = null, dayKey = "revenue", preset = "mtd", stgSplit = "Lead category", stgSrc = "", clType = "";
 
 const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 const fmtD = s => { const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
@@ -302,40 +311,100 @@ function drawDays(){
   $("xl").innerHTML = days.map(x => `<div>${x.date.slice(8)}/${x.date.slice(5,7)}</div>`).join("");
 }
 
+function stageLeadsFor(src, owner){
+  const S = DATA && DATA.stages; if (!S) return [];
+  let L = S.leads.filter(l => (!owner || l.owner === owner) && (!src || l["Lead category"] === src));
+  if (!src) { const seen = new Set(); L = L.filter(l => { const k = l.owner + "|" + l.phone; if (seen.has(k)) return false; seen.add(k); return true; }); }
+  return L;
+}
+function stageCounts(L){
+  const m = new Map(); L.forEach(l => m.set(l.stage, (m.get(l.stage) || 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function stageSources(){
+  const S = DATA.stages; return (DATA.lead_types || []).filter(t => S.leads.some(l => l["Lead category"] === t));
+}
+
 function drawStages(){
   const S = DATA.stages;
   $("lsq-at").textContent = S && S.fetched_at ? "LSQ fetched " + S.fetched_at : "";
-  if (!S) {
-    $("stgtabs").innerHTML = "";
-    $("stg").innerHTML = `<tbody><tr><td class="muted">The LSQ Stages tab could not be read. Check that the Elite LSQ Assigned Leads sheet is shared as "Anyone with the link → Viewer".</td></tr></tbody>`;
-    return;
-  }
-  if (S.lsq && !S.lsq_rows) {
-    $("stgtabs").innerHTML = "";
-    $("stg").innerHTML = `<tbody><tr><td class="muted">No stages fetched from LeadSquared yet. Press <b>Fetch from LSQ</b>.</td></tr></tbody>`;
-    return;
-  }
-  $("stgtabs").innerHTML = S.splits.map(s => `<button data-s="${esc(s)}" class="${s===stgSplit?"on":""}">${esc(s)}</button>`).join("");
-  const p = EliteData.stagePivot(S, stgSplit, $("stg-owner").value);
-  if (!p.rows.length) { $("stg").innerHTML = `<tbody><tr><td class="muted">No leads assigned in this period.</td></tr></tbody>`; return; }
-  const ck = (n, s, g, b) => n ? `<td class="click" data-s="${esc(s)}" data-g="${esc(g)}">${b ? "<b>" + n + "</b>" : n}</td>` : `<td class="muted">·</td>`;
-  $("stg").innerHTML = `<thead><tr><th class="o">${esc(p.split)}</th><th class="g-Total">Total</th>` +
-    p.stages.map(g => `<th style="white-space:normal;min-width:84px">${esc(g)}</th>`).join("") + `</tr></thead><tbody>` +
-    p.rows.concat([p.total]).map(r => { const tot = r.source === "Total", s = tot ? "" : r.source;
-      return `<tr class="${tot?"total":""}"><td class="o">${esc(r.source)}</td>` + ck(r.total, s, "", true).replace("<td ", '<td class="g-Total" ').replace('class="g-Total" class="click"', 'class="g-Total click"') +
-        p.stages.map(g => ck(r.by[g], s, g)).join("") + `</tr>`; }).join("") + "</tbody>";
+  const empty = msg => { $("stgtabs").innerHTML = ""; $("stg-chips").innerHTML = ""; $("stg").innerHTML = `<tbody><tr><td class="muted">${msg}</td></tr></tbody>`; };
+  if (!S) return empty(`The LSQ Stages tab could not be read. Check that the Elite LSQ Assigned Leads sheet is shared as "Anyone with the link → Viewer".`);
+  if (S.lsq && !S.lsq_rows) return empty(`No stages fetched from LeadSquared yet. Press <b>Fetch LSQ stages</b>.`);
+  const o = $("stg-owner").value, srcs = stageSources();
+  if (stgSrc && !srcs.includes(stgSrc)) stgSrc = "";
+  $("stgtabs").innerHTML = [["", "All sources"]].concat(srcs.map(t => [t, t])).map(([v, l]) =>
+    `<button data-s="${esc(v)}" class="${v === stgSrc ? "on" : ""}">${esc(l)} <small>${stageLeadsFor(v, o).length}</small></button>`).join("");
+  const L = stageLeadsFor(stgSrc, o), st = stageCounts(L), tot = L.length;
+  $("stg-chips").innerHTML = tot ? st.map(([g, n]) =>
+    `<button class="chip" data-g="${esc(g)}"><b>${n}</b> ${esc(g)} <small>${(100 * n / tot).toFixed(1)}%</small></button>`).join("") : "";
+  if (!tot) { $("stg").innerHTML = `<tbody><tr><td class="muted">No leads in this period.</td></tr></tbody>`; return; }
+  const owners = DATA.owners.filter(x => !o || x === o);
+  const ck = (n, ow, g, cls) => n ? `<td class="click ${cls || ""}" data-o="${esc(ow)}" data-g="${esc(g)}">${n}</td>` : `<td class="muted ${cls || ""}">·</td>`;
+  const row = (name, ow, list, isTot) => { const c = new Map(); list.forEach(l => c.set(l.stage, (c.get(l.stage) || 0) + 1));
+    return `<tr class="${isTot ? "total" : ""}"><td class="o">${esc(name)}</td>` + ck(list.length, ow, "", "g-Total") +
+      st.map(([g]) => ck(c.get(g) || 0, ow, g)).join("") + `</tr>`; };
+  $("stg").innerHTML = `<thead><tr><th class="o">Owner</th><th class="g-Total">Total</th>` +
+    st.map(([g]) => `<th style="white-space:normal;min-width:84px">${esc(g)}</th>`).join("") + `</tr></thead><tbody>` +
+    owners.map(ow => row(ow, ow, L.filter(l => l.owner === ow))).join("") + row("Total", o, L, true) + "</tbody>";
 }
 
-function drawStageList(s, g){
-  const S = DATA.stages, o = $("stg-owner").value;
-  const rows = (S ? S.leads : []).filter(l => (!o || l.owner === o) && (!s || (l[stgSplit] || "(blank)") === s) && (!g || l.stage === g))
+let stgListRows = [];
+function drawStageList(owner, g){
+  const rows = stageLeadsFor(stgSrc, owner || $("stg-owner").value).filter(l => !g || l.stage === g)
     .sort((a, b) => b.date.localeCompare(a.date) || a.owner.localeCompare(b.owner));
-  $("stg-list-title").textContent = `${rows.length} leads` + [o, s, g].filter(Boolean).map(x => " · " + x).join("");
-  $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Lead category</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th class="o">LSQ owner</th></tr></thead><tbody>` +
+  stgListRows = rows;
+  $("stg-list-title").textContent = `${rows.length} leads · ${stgSrc || "All sources"}` + [owner || $("stg-owner").value, g].filter(Boolean).map(x => " · " + x).join("");
+  $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Source</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th class="o">LSQ owner</th><th>LSQ last modified</th></tr></thead><tbody>` +
     (rows.length ? rows.map(l => `<tr><td>${fmtD(l.date)}</td><td class="o">${esc(l.owner)}</td><td><span class="tag ${gc(l["Lead category"])}">${esc(l["Lead category"])}</span></td>` +
-      `<td class="o">${esc(l.name)}</td><td>${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td></tr>`).join("")
-      : `<tr><td colspan="7" class="muted">No leads.</td></tr>`) + "</tbody>";
+      `<td class="o">${esc(l.name)}</td><td>${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td><td>${esc(l.modified || "")}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="muted">No leads.</td></tr>`) + "</tbody>";
   $("stg-list-wrap").style.display = "";
+  $("stg-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+// ---- Excel export (SheetJS, loaded only when someone exports)
+let xlsxLib = null;
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return xlsxLib = xlsxLib || new Promise((ok, bad) => { const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    sc.onload = () => ok(window.XLSX); sc.onerror = () => { xlsxLib = null; bad(new Error("Excel library could not load")); };
+    document.head.appendChild(sc); });
+}
+const leadOut = l => ({ "Assigned date": fmtD(l.date), "Owner": l.owner, "Source": l["Lead category"], "Name (LSQ)": l.name,
+  "Phone": l.phone, "Present stage": l.stage, "LSQ owner": l.lsq_owner || "", "LSQ last modified": l.modified || "" });
+async function saveWorkbook(name, sheets){            // sheets: [[sheetName, arrayOfArrays | arrayOfObjects]]
+  try {
+    const X = await loadXlsx(), wb = X.utils.book_new();
+    for (const [n, data] of sheets) {
+      const ws = Array.isArray(data[0]) ? X.utils.aoa_to_sheet(data) : X.utils.json_to_sheet(data.length ? data : [{ "No leads": "" }]);
+      X.utils.book_append_sheet(wb, ws, n.replace(/[\\/?*\[\]:]/g, " ").slice(0, 31));
+    }
+    X.writeFile(wb, name + ".xlsx");
+  } catch (e) {                                       // fallback: the first leads sheet as CSV (opens in Excel)
+    const data = (sheets.find(([, d]) => d.length && !Array.isArray(d[0])) || [, []])[1];
+    const keys = data.length ? Object.keys(data[0]) : [];
+    const q = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + [keys].concat(data.map(r => keys.map(k => r[k]))).map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = name + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+function exportStages(){
+  const S = DATA && DATA.stages; if (!S || !S.leads.length) { alert("No LSQ stages to export yet."); return; }
+  const o = $("stg-owner").value, srcs = stageSources();
+  const all = stageCounts(stageLeadsFor("", o)).map(([g]) => g);
+  const summary = [[`Present stage of leads — ${fmtD(DATA.start)} to ${fmtD(DATA.end)}${o ? " — " + o : ""}${S.fetched_at ? " — LSQ fetched " + S.fetched_at : ""}`], [],
+    ["Source", "Total", ...all]];
+  for (const src of [""].concat(srcs)) { const L = stageLeadsFor(src, o), c = new Map(stageCounts(L));
+    summary.push([src || "All sources", L.length, ...all.map(g => c.get(g) || 0)]); }
+  const byOwner = [["Owner", "Total", ...all]];
+  for (const ow of DATA.owners.filter(x => !o || x === o)) { const L = stageLeadsFor("", ow), c = new Map(stageCounts(L));
+    byOwner.push([ow, L.length, ...all.map(g => c.get(g) || 0)]); }
+  const sheets = [["Summary", summary], ["By owner", byOwner], ["All sources", stageLeadsFor("", o).map(leadOut)]]
+    .concat(srcs.map(t => [t, stageLeadsFor(t, o).map(leadOut)]));
+  saveWorkbook(`Elite_LSQ_stages_${DATA.start}_to_${DATA.end}${o ? "_" + o.replace(/\s+/g, "_") : ""}`, sheets);
 }
 
 async function fetchLsq(){
@@ -347,7 +416,7 @@ async function fetchLsq(){
     const j = await r.json();
     if (!j.ok) alert("LeadSquared fetch failed: " + (j.error || "unknown error"));
   } catch (e) { alert("Could not reach the LeadSquared fetch: " + (e.message || e)); }
-  b.disabled = false; b.textContent = "⟳ Fetch from LSQ";
+  b.disabled = false; b.textContent = "⟳ Fetch LSQ stages";
   await load(true);
 }
 
@@ -396,11 +465,13 @@ $("refresh").onclick = () => load(true);
 $("daytabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; dayKey = b.dataset.k;
   document.querySelectorAll("#daytabs button").forEach(x => x.classList.toggle("on", x === b)); drawDays(); };
 $("enr-owner").onchange = drawEnrollments; $("enr-type").onchange = drawEnrollments;
-$("stgtabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; stgSplit = b.dataset.s; drawStages(); };
+$("stgtabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; stgSrc = b.dataset.s; $("stg-list-wrap").style.display = "none"; drawStages(); };
 $("stg-owner").onchange = () => { drawStages(); $("stg-list-wrap").style.display = "none"; };
-$("stg").onclick = e => { const c = e.target.closest("td.click"); if (!c) return; drawStageList(c.dataset.s, c.dataset.g);
-  $("stg-list-wrap").scrollIntoView({behavior:"smooth", block:"nearest"}); };
+$("stg").onclick = e => { const c = e.target.closest("td.click"); if (!c) return; drawStageList(c.dataset.o, c.dataset.g); };
+$("stg-chips").onclick = e => { const c = e.target.closest("button.chip"); if (!c) return; drawStageList("", c.dataset.g); };
 $("stg-list-close").onclick = () => { $("stg-list-wrap").style.display = "none"; };
+$("stg-list-export").onclick = () => saveWorkbook(`Elite_LSQ_leads_${(stgSrc || "All").replace(/\s+/g, "_")}_${DATA.start}_to_${DATA.end}`, [["Leads", stgListRows.map(leadOut)]]);
+$("stg-export").onclick = exportStages;
 $("lsqfetch").onclick = fetchLsq;
 $("cltabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; clType = b.dataset.t; drawCalling(); };
 $("cl").onclick = e => { const c = e.target.closest("td.click"); if (!c) return;
