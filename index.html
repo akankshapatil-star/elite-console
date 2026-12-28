@@ -345,10 +345,10 @@ function drawStageList(owner, g){
     .sort((a, b) => b.date.localeCompare(a.date) || a.owner.localeCompare(b.owner));
   stgListRows = rows;
   $("stg-list-title").textContent = `${rows.length} leads · ${stgSrc || "All sources"}` + [owner || $("stg-owner").value, g].filter(Boolean).map(x => " · " + x).join("");
-  $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Source</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th>LSQ last modified</th></tr></thead><tbody>` +
+  $("stg-list").innerHTML = `<thead><tr><th>Date</th><th class="o">Owner</th><th>Source</th><th class="o">Name (LSQ)</th><th>Phone</th><th class="o">Present stage</th><th class="o">LSQ owner</th><th>LSQ last modified</th></tr></thead><tbody>` +
     (rows.length ? rows.map(l => `<tr><td>${fmtD(l.date)}</td><td class="o">${esc(l.owner)}</td><td><span class="tag ${gc(l["Lead category"])}">${esc(l["Lead category"])}</span></td>` +
-      `<td class="o">${esc(l.name)}</td><td class="copy" data-c="${esc(l.phone)}" title="Click to copy">${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td>${esc(l.modified || "")}</td></tr>`).join("")
-      : `<tr><td colspan="7" class="muted">No leads.</td></tr>`) + "</tbody>";
+      `<td class="o">${esc(l.name)}</td><td class="copy" data-c="${esc(l.phone)}" title="Click to copy">${esc(l.phone)}</td><td class="o">${esc(l.stage)}</td><td class="o">${esc(l.lsq_owner || "")}</td><td>${esc(l.modified || "")}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="muted">No leads.</td></tr>`) + "</tbody>";
   $("stg-list-wrap").style.display = "";
 }
 function toast(m){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 1800); }
@@ -368,7 +368,7 @@ function loadXlsx(){
     document.head.appendChild(sc); });
 }
 const leadOut = l => ({ "Assigned date": fmtD(l.date), "Owner": l.owner, "Source": l["Lead category"], "Name (LSQ)": l.name,
-  "Phone": l.phone, "Present stage": l.stage, "LSQ last modified": l.modified || "" });
+  "Phone": l.phone, "Present stage": l.stage, "LSQ owner": l.lsq_owner || "", "LSQ last modified": l.modified || "" });
 async function saveWorkbook(name, sheets){            // sheets: [[sheetName, arrayOfArrays | arrayOfObjects]]
   try {
     const X = await loadXlsx(), wb = X.utils.book_new();
