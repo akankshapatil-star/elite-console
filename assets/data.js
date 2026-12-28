@@ -467,7 +467,7 @@
     callLeads.sort((a, b) => (b.date + a.owner).localeCompare(a.date + b.owner));
     const calling = { types: OTHER_TYPES, leads: callLeads };
 
-    const stages = data.lsqStages ? lsqStageLeads(data.lsqStages, auditRows.concat(takenRows), warnings, data.emailKey) : stageLeads(data.lsq, start, end, match, warnings);
+    const stages = data.lsqStages ? lsqStageLeads(data.lsqStages, auditRows.concat(takenRows), warnings, data.emailKey, match) : stageLeads(data.lsq, start, end, match, warnings);
     return {
       stages, calling,
       start, end, owners, lead_types: LEAD_TYPES,
@@ -488,7 +488,7 @@
   /** Present stage of the console's leads (Elite Call Audits etc., in the period), from the LSQ Stages tab.
    *  Matched by Prospect ID (when the source sheet has it), else the 10-digit phone number (country code dropped),
    *  else the email (compared as one-way SHA-256 keys, so no email is stored in the sheet). */
-  function lsqStageLeads(t, auditRows, warnings, emailKey) {
+  function lsqStageLeads(t, auditRows, warnings, emailKey, match) {
     const cPh = col(t, "Phone"), cSt = col(t, "Present stage"), cO = col(t, "LSQ owner"), cN = col(t, "Lead name"),
       cF = col(t, "Fetched at (IST)", "Fetched at"), cM = col(t, "Modified On (IST)"), cPid = col(t, "Prospect ID"), cEk = col(t, "Email key");
     if (cPh < 0 || cSt < 0) { warnings.push("The LSQ Stages tab is missing 'Phone' or 'Present stage'."); return null; }
@@ -502,13 +502,18 @@
       if (p || pid) rowsN++;
       add(byPh, p, v); add(byPid, pid, v); add(byEk, ek, v);
     }
+    // newest LeadSquared change first ("dd/mm/yyyy hh:mm" → sortable)
+    const modKey = s => { const m = String(s || "").match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/); return m ? m[3] + m[2] + m[1] + m[4] + m[5] : ""; };
     const seen = new Set(), leads = [];
     for (const x of auditRows) {
-      const key = x.o + "|" + x.t + "|" + x.k; if (seen.has(key)) continue; seen.add(key);   // once per source it came in as
       const ek = x.em && emailKey ? emailKey.get(x.em) : "";
       const hits = (x.pid && byPid.get(x.pid)) || byPh.get(x.k) || (ek && byEk.get(ek)) || [];
-      const h = hits.find(y => norm(y.owner) === norm(x.o)) || hits[0];
-      leads.push({ owner: x.o, Owner: x.o, date: x.d, phone: x.k, name: h ? h.name : "", "Lead category": x.t,
+      const h = hits.slice().sort((a, b) => modKey(b.modified).localeCompare(modKey(a.modified)))[0];
+      // Present owner = the lead's owner in LeadSquared now, when that is an Elite owner; otherwise the owner it was assigned to.
+      const now = h && match ? match(h.owner) : "";
+      const owner = now || x.o;
+      const key = owner + "|" + x.t + "|" + x.k; if (seen.has(key)) continue; seen.add(key);   // once per owner and source
+      leads.push({ owner, Owner: owner, assigned: x.o, date: x.d, phone: x.k, name: h ? h.name : "", "Lead category": x.t,
         lsq_owner: h ? h.owner : "", modified: h ? h.modified : "", stage: h ? h.stage : "Not found in LSQ" });
     }
     return { lsq: true, splits: ["Lead category", "Owner"], leads, fetched_at: fetched, lsq_rows: rowsN };
